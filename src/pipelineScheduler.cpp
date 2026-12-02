@@ -371,6 +371,7 @@ void PipelineScheduler::processExecuteStage()
     OperandFetchExecuteBuffer& operandFetchExecuteBuffer = pipeline.operandFetchExecuteBuffer;
     ExecuteMemoryBuffer& executeMemoryBuffer = pipeline.executeMemoryBuffer;
 
+
     if(STAGE_HAS_INSTRUCTION_TO_PROCESS_FROM_BUFFER(executeStage, operandFetchExecuteBuffer))
     {
         DEBUG_LOG(debugLog("EXECUTE STAGE processing..."));

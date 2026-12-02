@@ -32,7 +32,7 @@ std::vector<HazardUnitBufferTestCase> buildHazardUnitBufferTests()
     test2.hasFlags = true;
     test2.expectedFlags = {.flagsNeeded = flagNeeded(TypeofInstruction::MOV), .flagsAffected = flagAffected(TypeofInstruction::MOV)};
     test2.hasDecodedRegisters = true;
-    test2.expectedDecodedRegisters = DecodedRegistersInfo(Register::RAX, Register::RBX, Register::DummyRegister, Register::DummyRegister, false);
+    test2.expectedDecodedRegisters = DecodedRegistersInfo(Register::RAX, Register::RBX, Register::DummyRegister, Register::DummyRegister);
 
     tests.push_back(test2);
 
@@ -49,12 +49,13 @@ std::vector<HazardUnitBufferTestCase> buildHazardUnitBufferTests()
     test3.hasFlags = true;
     test3.expectedFlags = {.flagsNeeded = flagNeeded(TypeofInstruction::MOV), .flagsAffected = flagAffected(TypeofInstruction::MOV)};
     test3.hasDecodedRegisters = true;
-    test3.expectedDecodedRegisters = DecodedRegistersInfo(Register::RAX, Register::RBX, Register::DummyRegister, Register::DummyRegister, false);
+    test3.expectedDecodedRegisters = DecodedRegistersInfo(Register::RAX, Register::RBX, Register::DummyRegister, Register::DummyRegister);
     test3.hasOperands = true;
     test3.expectedOperands = {{
         OperandInfo{.role = OperandRole::SRC, .type = OperandType::REGISTER, .needRead = true, .needWrite = false, .operandRef = Register::RBX},
         OperandInfo{.role = OperandRole::DEST, .type = OperandType::REGISTER, .needRead = false, .needWrite = true, .operandRef = Register::RAX},
-        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
+        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister},
+        OperandInfo{.role = OperandRole::RSP, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
     }};
 
     tests.push_back(test3);
@@ -74,12 +75,13 @@ std::vector<HazardUnitBufferTestCase> buildHazardUnitBufferTests()
     test4.hasFlags = true;
     test4.expectedFlags = {.flagsNeeded = flagNeeded(TypeofInstruction::MOV), .flagsAffected = flagAffected(TypeofInstruction::MOV)};
     test4.hasDecodedRegisters = true;
-    test4.expectedDecodedRegisters = DecodedRegistersInfo(Register::RSI, Register::RDI, Register::DummyRegister, Register::DummyRegister, false);
+    test4.expectedDecodedRegisters = DecodedRegistersInfo(Register::RSI, Register::RDI, Register::DummyRegister, Register::DummyRegister);
     test4.hasOperands = true;
     test4.expectedOperands = {{
-        OperandInfo{.role = OperandRole::SRC, .type = OperandType::MEMORY, .needRead = true, .needWrite = false, .operandRef = OperandInfo::MemoryReference{.address = 0x2000, .accessLenght = 0}},
+        OperandInfo{.role = OperandRole::SRC, .type = OperandType::MEMORY, .needRead = true, .needWrite = false, .operandRef = OperandInfo::MemoryReference{.address = 0x2000, .accessLenght = 8}},
         OperandInfo{.role = OperandRole::DEST, .type = OperandType::REGISTER, .needRead = false, .needWrite = true, .operandRef = Register::RDI},
-        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
+        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}, 
+        OperandInfo{.role = OperandRole::RSP, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
     }};
 
     tests.push_back(test4);
@@ -97,12 +99,13 @@ std::vector<HazardUnitBufferTestCase> buildHazardUnitBufferTests()
     test5.hasFlags = true;
     test5.expectedFlags = {.flagsNeeded = flagNeeded(TypeofInstruction::MOV), .flagsAffected = flagAffected(TypeofInstruction::MOV)};
     test5.hasDecodedRegisters = true;
-    test5.expectedDecodedRegisters = DecodedRegistersInfo(Register::RAX, Register::RBX, Register::DummyRegister, Register::DummyRegister, false);
+    test5.expectedDecodedRegisters = DecodedRegistersInfo(Register::RAX, Register::RBX, Register::DummyRegister, Register::DummyRegister);
     test5.hasOperands = true;
     test5.expectedOperands = {{
         OperandInfo{.role = OperandRole::SRC, .type = OperandType::REGISTER, .needRead = true, .needWrite = false, .operandRef = Register::RBX},
         OperandInfo{.role = OperandRole::DEST, .type = OperandType::REGISTER, .needRead = false, .needWrite = true, .operandRef = Register::RAX},
-        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
+        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister},
+        OperandInfo{.role = OperandRole::RSP, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
     }};
 
     tests.push_back(test5);
@@ -124,12 +127,13 @@ std::vector<HazardUnitBufferTestCase> buildHazardUnitBufferTests()
     test6.hasFlags = true;
     test6.expectedFlags = {.flagsNeeded = flagNeeded(TypeofInstruction::MOV), .flagsAffected = flagAffected(TypeofInstruction::MOV)};
     test6.hasDecodedRegisters = true;
-    test6.expectedDecodedRegisters = DecodedRegistersInfo(Register::RSI, Register::RDI, Register::DummyRegister, Register::DummyRegister, false);
+    test6.expectedDecodedRegisters = DecodedRegistersInfo(Register::RSI, Register::RDI, Register::DummyRegister, Register::DummyRegister);
     test6.hasOperands = true;
     test6.expectedOperands = {{
         OperandInfo{.role = OperandRole::SRC, .type = OperandType::MEMORY, .needRead = true, .needWrite = false, .operandRef = OperandInfo::MemoryReference{.address = 0x2000, .accessLenght = 8}},
         OperandInfo{.role = OperandRole::DEST, .type = OperandType::REGISTER, .needRead = false, .needWrite = true, .operandRef = Register::RDI},
-        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
+        OperandInfo{.role = OperandRole::AUX, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister},
+        OperandInfo{.role = OperandRole::RSP, .type = OperandType::NONE, .needRead = false, .needWrite = false, .operandRef = Register::DummyRegister}
     }};
 
     tests.push_back(test6);
@@ -223,7 +227,6 @@ TEST_P(HazardUnitTest, HazardUnitBufferTest)
         EXPECT_EQ(stageInfo.instructionInfo.decodedRegisters.indexReg, test.expectedDecodedRegisters.indexReg);
         EXPECT_EQ(stageInfo.instructionInfo.decodedRegisters.rmReg, test.expectedDecodedRegisters.rmReg);
         EXPECT_EQ(stageInfo.instructionInfo.decodedRegisters.regReg, test.expectedDecodedRegisters.regReg);
-        EXPECT_EQ(stageInfo.instructionInfo.decodedRegisters.needRSPimplicitly, test.expectedDecodedRegisters.needRSPimplicitly);
     }
     if(test.hasOperands)
     {
@@ -233,7 +236,9 @@ TEST_P(HazardUnitTest, HazardUnitBufferTest)
             const OperandInfo& actualOperand = stageInfo.instructionInfo.operands[i];
 
             EXPECT_EQ(actualOperand.role, expectedOperand.role);
+           
             EXPECT_EQ(actualOperand.type, expectedOperand.type);
+
             EXPECT_EQ(actualOperand.needRead, expectedOperand.needRead);
             EXPECT_EQ(actualOperand.needWrite, expectedOperand.needWrite);
 
@@ -248,6 +253,7 @@ TEST_P(HazardUnitTest, HazardUnitBufferTest)
 
                 EXPECT_EQ(actualMemRef.address, expectedMemRef.address);
                 EXPECT_EQ(actualMemRef.accessLenght, expectedMemRef.accessLenght);
+                
             }
         }
     }
@@ -260,3 +266,6 @@ INSTANTIATE_TEST_SUITE_P(HazardUnitBufferTests, HazardUnitTest, ::testing::Value
         return sanitizeTestName(name);
     }
 );
+
+
+

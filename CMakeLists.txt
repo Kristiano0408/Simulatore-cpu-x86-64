@@ -72,13 +72,15 @@ add_library(cpu_core STATIC ${CORE_SOURCES})
 
 target_include_directories(cpu_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
+target_compile_options(cpu_core PUBLIC -O3 -march=native)
+
 if(ENABLE_DEBUG)
     target_compile_definitions(cpu_core PUBLIC DEBUG)
 endif()
 
 if(PERF)
     target_compile_definitions(cpu_core PUBLIC PERF)
-    target_compile_options(cpu_core PUBLIC -g)
+    target_compile_options(cpu_core PUBLIC -g -fno-omit-frame-pointer)
 endif()
 
 # ============================================================================ #

@@ -301,8 +301,10 @@ struct InstructionFlags
     uint8_t waitingSrcOperand : 1;
     uint8_t waitingDestOperand : 1;
     uint8_t destNeedRead : 1;
+    uint8_t destNeedWrite : 1;
     uint8_t auxNeedRead : 1;
     uint8_t auxNeedWrite : 1;
+    uint8_t rmRegUsedForAddressCalculation : 1;
     InstructionDataTransferMode dataTransferMode;
     
 };

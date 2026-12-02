@@ -223,6 +223,7 @@ void CacheLevel::onHit(const AddressInfo& addressInfo, CacheRequest& request)
         return;
     }
 
+    
     switch (request.type)
     {
         case RequestType::READ:
@@ -429,6 +430,7 @@ void CacheLevel::readSingleLine(const AddressInfo& addressInfo, CacheRequest& re
     }
     else
     {
+       
 #ifdef GUI_ENABLED
         result.success = false;                                             // Set the result to failure for a miss within a single cache line
         result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
@@ -439,7 +441,10 @@ void CacheLevel::readSingleLine(const AddressInfo& addressInfo, CacheRequest& re
 #endif
     }
 
-    bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
+    if(success)
+    {
+        bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
+    }
 
     if (success && (request.callback != nullptr)) // If the request was successful and there is a callback function defined for the request
     {
@@ -487,7 +492,9 @@ void CacheLevel::readCrossLines(const AddressInfo& addressInfo1, const AddressIn
 #endif
     }
 
-    bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
+    if (success) {
+        bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
+    }
 
     if (success && (request.callback != nullptr)) // If the request was successful and there is a callback function defined for the request
     {
@@ -508,7 +515,6 @@ void CacheLevel::writeSingleLine(const AddressInfo& addressInfo, CacheRequest& r
     {
         std::memcpy(line->data.data() + addressInfo.offset, request.data.data(),
                     size_t(request.dataType)); // Copy the data from the request's data buffer to the cache line based on the offset and data type
-
         success = true;
 #ifdef GUI_ENABLED             // Indicate that the request was successful if a matching cache line is found and the data is written successfully
         result.success = true; // Set the result to success for a hit within a single cache line
@@ -544,8 +550,9 @@ void CacheLevel::writeSingleLine(const AddressInfo& addressInfo, CacheRequest& r
 #endif
     }
 
-    bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
-
+    if (success) {
+        bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
+    }
     if (success && (request.callback != nullptr)) // If the request was successful and there is a callback function defined for the request
     {
         request.callback(request.callbackContext);
@@ -604,9 +611,9 @@ void CacheLevel::writeCrossLines(const AddressInfo& addressInfo1, const AddressI
                                                       AddressInfo(0, 0, 0, 0));
 #endif
     }
-
-    bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
-
+    if (success) {
+        bus.getCPU().cacheResponseQueue[request.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
+    }
     if (success && (request.callback != nullptr)) // If the request was successful and there is a callback function defined for the request
     {
         request.callback(request.callbackContext);
@@ -620,9 +627,10 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
 #endif
 
     DEBUG_LOG(debugLog("riempimento fill"));
-    CacheSet& set = storage.getSet(addressInfo.setIndex);
+    AddressInfo adressInfoCurrentLevel = controller.decodeAddress(addressInfo.address);
+    CacheSet& set = storage.getSet(adressInfoCurrentLevel.setIndex);
     DEBUG_LOG(debugLog("set ottenuto"));
-    uint8_t lineIndex = replacementPolicy->selectLineToReplace(storage.getSet(addressInfo.setIndex));
+    uint8_t lineIndex = replacementPolicy->selectLineToReplace(storage.getSet(adressInfoCurrentLevel.setIndex)); // Select the cache line to replace based on the replacement policy for the specified set index
     DEBUG_LOG(debugLog("linea trovata"));
     CacheLine& victim = set.lines[lineIndex];
     if (victim.valid && victim.dirty)
@@ -634,7 +642,7 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
             (uint8_t)std::countr_zero(CACHE_LINE_SIZE); // Calculate the number of offset bits based on the cache line size using std::countr_zero to count trailing zeros
         auto setIndexBits =
             (uint8_t)std::countr_zero(numSets); // Calculate the number of set index bits based on the number of sets in the cache using std::countr_zero to count trailing zeros
-        uint64_t victimAddress = (victim.tag << (offsetBits + setIndexBits)) | (addressInfo.setIndex << offsetBits);
+        uint64_t victimAddress = (victim.tag << (offsetBits + setIndexBits)) | (adressInfoCurrentLevel.setIndex << offsetBits);
 #ifdef GUI_ENABLED
         resultEviction.success = true;
         resultEviction.errorInfo.source = getComponentTypeFromCacheLevelType(type);
@@ -649,9 +657,15 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
 
     // no need to check dirty, because this mecanic is done when we create the fill request in others levels
     DEBUG_LOG(debugLog("CARICAMENTO LINEA"));
-    storage.loadLine(addressInfo.setIndex, line,
+
+
+    CacheLine lineToLoad = line;
+    lineToLoad.tag = adressInfoCurrentLevel.tag; // Set the tag for the cache line to load based on the tag from the address information
+    lineToLoad.valid = true;                      // Mark the cache line to load as valid since
+    storage.loadLine(adressInfoCurrentLevel.setIndex, lineToLoad,
                      lineIndex); // Load the data into the cache line at the specified set index and tag using the storage's load function, which will handle the actual filling of
                                  // the cache line with data from the lower level or memory based on the cache line provided in the request
+
     DEBUG_LOG(debugLog("RIGA CARICATA"));
     replacementPolicy->onLineLoaded(set, lineIndex);
 #ifdef GUI_ENABLED

@@ -200,20 +200,116 @@ int main()
         }
     }
 #else
-    constexpr int programSize = 1024 * 1024;
+    constexpr int programSize = 1024 * 1024 * 100;
 
     std::vector<uint8_t> memoryData(programSize);
 
-    for (size_t i = 0; i < programSize; i += 6)
+    std::vector<uint8_t> setup = {
+
+            // MOV RSI, 0x200
+            0x48, 0xC7, 0xC6, 0x00, 0x02, 0x00, 0x00,
+
+            // MOV RDI, 0x640
+            0x48, 0xC7, 0xC7, 0x40, 0x06, 0x00, 0x00,
+
+            // MOV RBP, 0xA80
+            0x48, 0xC7, 0xC5, 0x80, 0x0A, 0x00, 0x00,
+
+            // MOV RBX, 0xEC0
+            0x48, 0xC7, 0xC3, 0xC0, 0x0E, 0x00, 0x00,
+
+            // MOV ECX, 0x201
+            0xB9, 0x01, 0x02, 0x00, 0x00
+        };
+
+    for (size_t i = 0; i < setup.size(); i++)
     {
-        memoryData[i] = 0x2C;
-        memoryData[i + 1] = 0x03;
+            memoryData[i] = setup[i];
+    }
 
-        memoryData[i + 2] = 0x28;
-        memoryData[i + 3] = 0xD8;
+    constexpr size_t setupSize = 33;
 
-        memoryData[i + 4] = 0x2A;
-        memoryData[i + 5] = 0xD8;
+    constexpr int blockLen = 47;
+
+    for (size_t i = setupSize; i + blockLen <= programSize; i += blockLen)
+    {
+        uint8_t *b = memoryData.data() + i;
+
+        // MOV EAX, [RSI + RBX*4 + disp8]
+        // 8B /r, mod=01, reg=000(EAX), r/m=100(SIB)
+        b[0] = 0x8B;
+        b[1] = 0x44;
+        b[2] = 0x9E; // SIB: scale=2(*4), index=011(RBX), base=110(RSI)
+        b[3] = 0x44; // disp8
+
+        // ADD AL, imm8
+        b[4] = 0x04;
+        b[5] = 0x11;
+
+        // MOV [RDI + disp32], EAX
+        b[6] = 0x89;
+        b[7] = 0x87; // mod=10, reg=000(EAX), r/m=111(RDI)
+        b[8] = 0xF0;
+        b[9] = 0x00;
+        b[10] = 0x00;
+        b[11] = 0x00; // disp32 = 0xF0
+
+        // XOR EAX, imm32
+        b[12] = 0x35;
+        b[13] = 0xFF;
+        b[14] = 0x00;
+        b[15] = 0x00;
+        b[16] = 0x00;
+
+        // ADD RAX, RBX
+        b[17] = 0x48;
+        b[18] = 0x01;
+        b[19] = 0xD8;
+
+        // SHL RAX, CL
+        // D3 /4, mod=11, reg=100(SHL), r/m=000(RAX)
+        b[20] = 0x48;
+        b[21] = 0xD3;
+        b[22] = 0xE0;
+
+        // MOV [RBP + RBX*8 + disp8], AL
+        b[23] = 0x88;
+        b[24] = 0x44; // mod=01, reg=000(AL), r/m=100(SIB)
+        b[25] = 0xDD; // SIB: scale=3(*8), index=011(RBX), base=101(RBP)
+        b[26] = 0x10; // disp8
+
+        // CMP EAX, [RSI + RCX*1 + disp32]
+        b[27] = 0x3B;
+        b[28] = 0x84; // mod=10, reg=000(EAX), r/m=100(SIB)
+        b[29] = 0x0E; // SIB: scale=0(*1), index=001(RCX), base=110(RSI)
+        b[30] = 0x60;
+        b[31] = 0x00;
+        b[32] = 0x00;
+        b[33] = 0x00; // disp32 = 0x60
+
+        // JNE rel8
+        // Salta il MOV successivo quando ZF=0.
+        b[34] = 0x75;
+        b[35] = 0x04; // salta i 4 byte del MOV e atterra su SUB AL
+
+        // MOV RAX, [RDI + disp8]
+        b[36] = 0x48;
+        b[37] = 0x8B;
+        b[38] = 0x47; // mod=01, reg=000(RAX), r/m=111(RDI)
+        b[39] = 0x08; // disp8
+
+        // SUB AL, imm8
+        b[40] = 0x2C;
+        b[41] = 0x03;
+
+        // AND AL, imm8
+        b[42] = 0x24;
+        b[43] = 0x7F;
+
+        // NOT RAX
+        b[44] = 0x48;
+        b[45] = 0xF7;
+        b[46] = 0xD0; // mod=11, reg=010(NOT), r/m=000(RAX)
     }
 
     bus.getMemory().setData(memoryData);

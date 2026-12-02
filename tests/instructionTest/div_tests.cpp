@@ -223,7 +223,7 @@ std::vector<TestCase> buildDivTests()
         .initial_flags = {},
         .initial_mem = {},
         .expected_regs = {
-            {Register::RAX, 0xFD}, // quotient -> AL (-3)
+            {Register::RAX, 0xFFFD}, // quotient -> AL (-3)
             {Register::RBX, 3},    // divisor unchanged
             {Register::RDX, 0xFF}  // remainder -> AH (-1)
         },

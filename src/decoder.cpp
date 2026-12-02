@@ -190,6 +190,13 @@ void Decoder::setBooleanFlagsOperandsReadWrite(Instruction* i)
 
     flags.destNeedRead = destNeedRead[static_cast<size_t>(core.type)];
 
+    if(core.type == TypeofInstruction::CMP || core.type == TypeofInstruction::TEST)
+    {
+        flags.destNeedWrite = false;
+    }
+    else
+        flags.destNeedWrite = true;
+
     switch(core.addressingMode)
     {
         case AddressingMode::D:
@@ -226,6 +233,28 @@ void Decoder::setBooleanFlagsOperandsReadWrite(Instruction* i)
 
 }
 
+bool Decoder::isRmUsedForAdressCalculation(Instruction* instruction)
+{
+    InstructionCore& core = instruction->getCore();
+    InstructionFlags& flags =instruction->getFlags();
+
+    r_m& rm = core.rm;
+    AddressingMode& mode = core.addressingMode;
+
+    if(rm.mod != 0b11 && (rm.r_m != 0b100 && rm.r_m != 101) && !flags.hasSIB && flags.hasModRM)
+    {
+        if(mode == AddressingMode::RM || mode == AddressingMode::MR || mode == AddressingMode::MI ||
+            mode == AddressingMode::M || mode == AddressingMode::M_ACC || mode == AddressingMode::RMI)
+            return true;
+        else 
+            return false;
+
+    }
+    else 
+        return false;
+    
+}
+
 void Decoder::settingRM_SIBRegisters(Instruction* instruction)
 {
     InstructionCore& core = instruction->getCore();
@@ -239,19 +268,37 @@ void Decoder::settingRM_SIBRegisters(Instruction* instruction)
         core.indexReg = decodeRegisterSIB_index(core.sib.index, core.rexprefix, true);
         core.baseReg = decodeRegisterSIB_base(core.sib.base, core.rexprefix, true);
         core.scale = core.sib.scale;
+
+      
+
+
+
+        if(core.sib.index == 0b100 && !RexMask::isREX_X(static_cast<std::byte>(core.rexprefix)))
+        {
+            core.indexReg = Register::DummyRegister;
+        }
+        if(core.sib.base == 0b101 && core.rm.mod == 0b00 && !RexMask::isREX_B(static_cast<std::byte>(core.rexprefix)))
+        {
+            core.baseReg = Register::DummyRegister;
+        }
+        if(core.baseReg == Register::DummyRegister && core.indexReg == Register::DummyRegister)
+        {
+            core.scale = 0;
+            flags.hasSIB = false; // No SIB needed if both base and index are DummyRegister
+            flags.rmRegUsedForAddressCalculation = isRmUsedForAdressCalculation(instruction);
+        }
+
+        
     }
     else if (flags.hasModRM)
     {
         core.rmReg = decodeRegisterRM(core.rm.r_m, core.rexprefix, false);
         core.regReg = decodeRegisterReg(core.rm.reg, core.rexprefix);
+        flags.rmRegUsedForAddressCalculation = isRmUsedForAdressCalculation(instruction);
     }
     if(core.addressingMode == AddressingMode::MC)
     {
         core.regReg = Register::RCX;
-    }
-    if(core.type == TypeofInstruction::PUSH || core.type == TypeofInstruction::POP || core.type == TypeofInstruction::CALL || core.type == TypeofInstruction::RET)
-    {
-        core.needRSPimplicitly = true; //for push and pop the RSP is needed implicitly
     }
     
 }

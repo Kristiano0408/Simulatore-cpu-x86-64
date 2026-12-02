@@ -123,6 +123,16 @@ class FixedSizeQueueCacheFriendly
         bool isFull() const { return count == N;}
 
         bool empty() const { return count == 0; }
+
+        bool isInside(const T& value) const
+        {
+            for(size_t i = 0; i < count; ++i)
+            {
+                if(data[(head + i) % N] == value)
+                    return true;
+            }
+            return false;
+        }
      
         void push(T&& value)
         {

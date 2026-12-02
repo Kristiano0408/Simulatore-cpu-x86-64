@@ -6,6 +6,8 @@
 #include "registerFile.hpp"
 #include "helpers/pipelineTypes.hpp"
 #include "helpers/operandTypes.hpp"
+#include "hazardUnit.hpp"
+
 
 bool isPrefix(uint8_t byte)
 {
@@ -365,6 +367,21 @@ ComponentType getComponentTypeFromCacheLevelType(CacheLevelType type)
     }
 }
 
+std::string toStringCacheLevelType(CacheLevelType type)
+{
+    switch (type) {
+        case CacheLevelType::L1I:
+            return "L1I";
+        case CacheLevelType::L1D:
+            return "L1D";
+        case CacheLevelType::L2:
+            return "L2";
+        case CacheLevelType::L3:
+            return "L3";
+        default:
+            return "NONE"; // Default to NONE for unknown types
+    }
+}
 
 
 
@@ -424,4 +441,17 @@ std::string toStringOperandType(OperandType type)
     }
 }
 
+
+std::string toStringOperandRole(OperandRole role)
+{
+    switch (role)
+    {
+        case OperandRole::SRC: return "SRC";
+        case OperandRole::DEST: return "DEST";
+        case OperandRole::AUX: return "AUX";
+        case OperandRole::RSP: return "RSP";
+        case OperandRole::RIP: return "RIP";
+        default: return "UNKNOWN";
+    }
+}
 //////////////////////////////////////////////////////////////////////////////////////

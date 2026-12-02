@@ -12,7 +12,7 @@
 struct StageStatusInfo
 {
     StageStatus status;
-    bool stalledGUI;
+    bool bufferStalled;
 };
 
 enum class OperandRole : uint8_t
@@ -20,7 +20,9 @@ enum class OperandRole : uint8_t
     SRC = 0,
     DEST = 1,
     AUX = 2,
-    COUNT = 3 //we dont need NONE, there are always 3 operands in every instruction, they could be OperandType::NONE insted 
+    RSP = 3, // Special role for RSP register, used for push/pop instructions
+    RIP = 4, // Used only for writing the next instruction address to RIP register and for initialising PC
+    COUNT = 5
 
 };
 
@@ -59,13 +61,12 @@ struct DecodedRegistersInfo
     Register regReg{Register::DummyRegister}; //register used in the instruction (if any)
     Register indexReg{Register::DummyRegister}; //register used in the instruction (if any)
     Register baseReg{Register::DummyRegister}; //register used in the instruction (if any)
-    bool needRSPimplicitly = false; //flag to indicate if the instruction needs RSP implicitly (used for push/pop instructions)
 
     DecodedRegistersInfo() : rmReg(Register::DummyRegister), regReg(Register::DummyRegister), indexReg(Register::DummyRegister), 
-                             baseReg(Register::DummyRegister), needRSPimplicitly(false) {};
+                             baseReg(Register::DummyRegister) {};
 
-    DecodedRegistersInfo(Register rm, Register reg, Register index, Register base, bool RSP) : rmReg(rm), regReg(reg), indexReg(index), 
-                             baseReg(base), needRSPimplicitly(RSP) {};
+    DecodedRegistersInfo(Register rm, Register reg, Register index, Register base) : rmReg(rm), regReg(reg), indexReg(index), 
+                             baseReg(base) {};
 
                             
 
@@ -74,10 +75,12 @@ struct DecodedRegistersInfo
 struct StageInstructionInfo
 {
     uint64_t instructionID;
-    TypeofInstruction typeofInstruction{TypeofInstruction::COUNT};
     std::array<OperandInfo, static_cast<size_t>(OperandRole::COUNT)> operands;
     InstructionFlagsInfo flagsInfo;
     DecodedRegistersInfo decodedRegisters;
+    TypeofInstruction typeofInstruction{TypeofInstruction::COUNT};
+    bool hasSIB;
+    bool rmRegUsedForAddress;
     
 
 };
@@ -101,9 +104,9 @@ struct StalledStagesInfo
 
 class HazardUnit : public TickedDevice, public FaultDevice
 {
-    using CallbackEraseInstructionQueued = void(*)(uint64_t IDFromFlush, void* ctx);
     using CallBakcInflightInstructionInfo = const InstructionInFlightInfo& (*)(void* ctx);
     using CallBakcInflightInstructionInfoSet = void(*)(void* ctx);
+
 
     public:
         HazardUnit(Pipeline& pipelineRef);
@@ -155,8 +158,9 @@ class HazardUnit : public TickedDevice, public FaultDevice
         PipelineController pipelineController; // Pipeline controller to manage the pipeline stages and buffers
         PipelineEventHandler eventHandler;
         std::array<PipelineStageStatus, static_cast<size_t>(StageType::COUNT)> stageInstructionsInfo; // Array to store instruction information for each pipeline stage
-        FixedSizeQueueCacheFriendly<StalledStagesInfo,static_cast<size_t>(StageType::COUNT)> stageStalledForWriteBack;
-        FixedSizeQueueCacheFriendly<StalledStagesInfo,static_cast<size_t>(StageType::COUNT)> stageStalledForMemory;
+        ankerl::unordered_dense::map<uint64_t, std::bitset<static_cast<size_t>(StageType::COUNT)>> stageStalledForWriteBack;
+        ankerl::unordered_dense::map<uint64_t, std::bitset<static_cast<size_t>(StageType::COUNT)>>stageStalledForMemory;
+        std::array<FixedSizeQueueCacheFriendly<uint64_t,static_cast<size_t>(StageType::COUNT)>, static_cast<size_t>(StageType::COUNT)> blockingInstructions; // Array of queues to store instruction IDs that are blocking each stage
 
 
         void updateFetchStageStatus();
@@ -164,11 +168,21 @@ class HazardUnit : public TickedDevice, public FaultDevice
         void updateOperandFetchStageStatus();
         void updateExecuteStageStatus();
         void updateMemoryStageStatus();
-        void updateWriteBackStageStatus();
 
+        void unstalledStages();
+        void clearBuffersStalledForWriteBack(uint64_t instructionId); // Function to clear the buffers that are stalled for write back for a specific instruction ID
+        void clearBuffersStalledForMemory(uint64_t instructionId); // Function to clear the buffers that are stalled for memory for a specific instruction ID
+        
+        void manageAdressCalculationHazards(); // Function to manage address calculation hazards based on the updated stage statuses
+        void manageRegisterHazards(); // Function to manage register hazards based on the updated stage statuses
+        void manageMemoryHazards(); // Function to manage memory hazards based on the updated stage statuses
+    
+        void updateFlagsNeededForJcc(FlagsMask& flagsNeeded, uint32_t opcode); // Function to update the flags needed for a Jcc instruction based on its opcode
         void updateInstructionOperands(Instruction* instr,std::array<OperandInfo, static_cast<size_t>(OperandRole::COUNT)>& operands);
 
         void flushPipeline(uint64_t instructionId); // Function to flush the pipeline starting from a specific instruction ID
+        void flushQueueForStage(StageType stage); // Function to flush the queue for a specific stage
+        void eraseMapAboveID(uint64_t instrcutionID);
 };
 
 
@@ -204,6 +218,8 @@ inline FlagsMask flagNeeded(TypeofInstruction instruction)
         case TypeofInstruction::ROL:
         case TypeofInstruction::ROR:
         case TypeofInstruction::JMP:
+        case TypeofInstruction::CALL:
+        case TypeofInstruction::RET:
             return FlagsMask();
         case TypeofInstruction::ADC:
         case TypeofInstruction::SBB:
@@ -236,6 +252,8 @@ inline FlagsMask flagAffected(TypeofInstruction instruction)
     case TypeofInstruction::PUSH:
     case TypeofInstruction::POP:
     case TypeofInstruction::NOT:
+    case TypeofInstruction::CALL:
+    case TypeofInstruction::RET:
     case TypeofInstruction::JMP:
     case TypeofInstruction::Jcc:
         return FlagsMask(); // No flags affected for MOV and LEA

@@ -24,7 +24,7 @@ class Decoder : public FaultDevice
         std::unique_ptr<Instruction> decodeInstruction(InstructionInfo instruction);
 
         void settingRM_SIBRegisters(Instruction* instruction);
-
+        bool isRmUsedForAdressCalculation(Instruction* instruction);
         void setBooleanFlagsOperandsReadWrite(Instruction* instruction);
          //decode the  r/m operand
         static r_m decodeRM(std::byte r_m);

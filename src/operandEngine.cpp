@@ -99,6 +99,7 @@ void OperandEngine::readOperand(Instruction* instruction, Operand* operand, Whic
             readValue("register", getRegisterValue(instruction, operand, whichoperand), result);
             return;
         case OperandType::MEMORY:
+
             callback(callbackContext); // Call the callback function to initiate memory access(set teh corrisponding stage to WAITING_MEMORY)
             readValue("memory",
 
@@ -183,7 +184,7 @@ OperandResult OperandEngine::setRegisterValue(Operand* operand, uint64_t value)
 
     uint64_t& regValue = regOperand->getReg();
 
-    if (bitCount == 32 || bitCount == 8)
+    if (bitCount == 32)
     
         regValue = valueMasked; // 32-bit (and 8-bit accumulator writes) zero-extend into the full 64-bit register
     else
@@ -383,6 +384,7 @@ OperandResult OperandEngine::getMemoryValue(Instruction* instruction, Operand* o
 
     if (found)
     {
+    
         // request completed
         DEBUG_LOG(debugLog("MemOperand: Read request completed for address " + to_string_hex(memOperand->getAddress()) + "."));
 

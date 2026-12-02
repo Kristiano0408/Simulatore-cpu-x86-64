@@ -71,7 +71,7 @@ std::vector<TestCase> buildRotateTests();
 std::vector<TestCase> buildJmpTests();     // JMP rel8 / rel32 / r-m64
 std::vector<TestCase> buildJmpControlFlowTests(); //test multiple instruction with JMP
 std::vector<TestCase> buildCallRetTests(); // test CALL and RET instructions
-
+std::vector<TestCase> buildHazardTests(); // test address calculation hazard
 
 std::string sanitizeTestName(std::string name);
 

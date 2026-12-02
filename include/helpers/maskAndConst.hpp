@@ -94,8 +94,6 @@ namespace LegacyPrefixMask
 {
     inline constexpr uint8_t OPERAND_SIZE_OVERRIDE = 0x66; // Operand-size override prefix
     inline constexpr uint8_t ADDRESS_SIZE_OVERRIDE = 0x67; // Address-size override prefix
-    inline constexpr uint8_t REPNE_PREFIX          = 0xF2; // REPNE/REPNZ prefix
-    inline constexpr uint8_t REP_PREFIX            = 0xF3; // REP/REPE/REPZ prefix
     inline constexpr uint8_t LOCK_PREFIX           = 0xF0; // LOCK prefix
 
     [[nodiscard]]  constexpr bool isOperandSizeOverride(std::byte byte) 
@@ -106,16 +104,6 @@ namespace LegacyPrefixMask
     [[nodiscard]]  constexpr bool isAddressSizeOverride(std::byte byte) 
     {
         return static_cast<uint8_t>(byte) == ADDRESS_SIZE_OVERRIDE;
-    }
-
-    [[nodiscard]]  constexpr bool isRepnePrefix(std::byte byte) 
-    {
-        return static_cast<uint8_t>(byte) == REPNE_PREFIX;
-    }
-
-    [[nodiscard]]  constexpr bool isRepPrefix(std::byte byte) 
-    {
-        return static_cast<uint8_t>(byte) == REP_PREFIX;
     }
 
     [[nodiscard]]  constexpr bool isLockPrefix(std::byte byte) 

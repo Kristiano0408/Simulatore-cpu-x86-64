@@ -107,6 +107,7 @@ public:
     uint64_t getCacheSize() const { return cacheSize; }
     uint8_t getAssociativity() const { return associativity; }
     uint32_t getNumSets() const { return numSets; }
+    CacheLevelType getCacheLevelType() const { return type; }
 
     void setLatency(uint8_t latency) { latencyCycles = latency; }
     uint8_t getLatency() const { return latencyCycles; }
@@ -138,6 +139,8 @@ public:
     CacheController& getController() { return controller; }
 
     void eraseResponses(uint64_t IDfrom);
+
+    
 };
 
 #endif // CACHELEVEL_HPP

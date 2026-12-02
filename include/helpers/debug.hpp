@@ -15,7 +15,6 @@
 #include "result.hpp"
 #include "pipelineTypes.hpp"
 #include "operandTypes.hpp"
-
 #ifdef DEBUG
     inline std::ofstream debugFile("debug.log", std::ios::trunc);
 #endif
@@ -72,6 +71,13 @@ std::string toStringStageStatus(StageStatus status);
 std::string toStringStageType(StageType stage);
 
 std::string toStringOperandType(OperandType type);
+
+enum class CacheLevelType : uint8_t;
+std::string toStringCacheLevelType(CacheLevelType type);
+
+enum class OperandRole : uint8_t;
+
+std::string toStringOperandRole(OperandRole role);
 
 
 

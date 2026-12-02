@@ -61,7 +61,12 @@ void ExecuteEngine::completeExecutionCallback(void* context)
 
 void ExecuteEngine::completeMemoryAccessCallback(void* context)
 {
+
     ExecuteEngine* engine = static_cast<ExecuteEngine*>(context);
+    if (engine->getMemoryAccessQueue().empty())
+    {
+        return;
+    }
     engine->accessMemory(engine->getMemoryAccessQueue().front());
     engine->resetMemoryAccessState();
     engine->pipelineEventHandler->triggerPipelineEvent(EventHandlerPipelineEventType::MEMORY_COMPLETE);
@@ -283,6 +288,15 @@ void ExecuteEngine::fetchOperands(Instruction* instruction)
         default:
             break;
     }
+     // setting the size of the operands
+    instruction->calculatingNumberOfBits();
+    instruction->getSourceOperand()->setSize(core.srcNbit);
+    instruction->getDestinationOperand()->setSize(core.destNbit);
+    if(core.auxNbit > 0 && instruction->getAuxOperand()->getType() != OperandType::NONE)
+    {
+        instruction->getAuxOperand()->setSize(core.auxNbit);
+    }
+
     DEBUG_LOG(debugLog("ExecuteEngine: Operands fetched for instruction with ID " + std::to_string(instruction->getCore().InstructionId)));
     pipelineEventHandler->triggerPipelineEvent(EventHandlerPipelineEventType::OPERAND_FETCH_COMPLETE);
     DEBUG_LOG(debugLog("ExecuteEngine: Triggered OPERAND_FETCH_COMPLETE  event for instruction with ID " + std::to_string(instruction->getCore().InstructionId)));
@@ -304,15 +318,7 @@ void ExecuteEngine::startExecution(Instruction* instruction)
     InstructionFlags& flags = instruction->getFlags();
 
 
-    // setting the size of the operands
-    instruction->calculatingNumberOfBits();
-    instruction->getSourceOperand()->setSize(core.srcNbit);
-    instruction->getDestinationOperand()->setSize(core.destNbit);
-    if(core.auxNbit > 0 && instruction->getAuxOperand()->getType() != OperandType::NONE)
-    {
-        instruction->getAuxOperand()->setSize(core.auxNbit);
-    }
-
+   
 
     /*if (core.type == TypeofInstruction::MOV || core.type == TypeofInstruction::MOVSX || core.type == TypeofInstruction::MOVZX || core.type == TypeofInstruction::MOVSXD ||
         core.type == TypeofInstruction::PUSH || core.type == TypeofInstruction::POP)
@@ -355,6 +361,7 @@ void ExecuteEngine::executeInstruction(Instruction* instruction)
     DEBUG_LOG(debugLog("ExecuteEngine: Destination Operand Value: " + std::to_string(instruction->getTemporaryValuesRef().destValue)));
     DEBUG_LOG(debugLog("ExecuteEngine: Auxiliary Operand Value: " + std::to_string(instruction->getTemporaryValuesRef().auxValue)));
     InstructionCore& core = instruction->getCore();
+
     switch (core.executionMode)
     {
         case InstructionExecutionMode::ALU:
@@ -410,7 +417,6 @@ void ExecuteEngine::requestMemoryAccess(Instruction* instruction)
         pipelineEventHandler->triggerPipelineEvent(EventHandlerPipelineEventType::MEMORY_COMPLETE);
         return;
     }
-
     // writing result back to memory
     operandEngine.sendWriteRequest(instruction, instruction->getDestinationOperand(), instruction->getAuxOperand(), nullptr, nullptr, instruction->getTemporaryValues().resultValue, instruction->getTemporaryValues().auxValue,0, 0, this, &triggerPipelineMemoryWaitingCallback);
 }
@@ -421,8 +427,10 @@ void ExecuteEngine::accessMemory(Instruction* instruction)
     InstructionFlags& flags = instruction->getFlags();
     InstructionCore& core = instruction->getCore();
 
-    if (!flags.regToMem || (instruction->getAuxOperand() != nullptr && instruction->getAuxOperand()->getType() != OperandType::MEMORY))
+    if (!flags.regToMem || (instruction->getAuxOperand() != nullptr && (instruction->getAuxOperand()->getType() != OperandType::MEMORY && instruction->getAuxOperand()->getType() != OperandType::NONE)))
+    {
         return;
+    }
 
     // serching in cache response queue for the result
 
