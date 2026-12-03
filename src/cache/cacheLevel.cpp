@@ -11,7 +11,7 @@ CacheLevel::CacheLevel(uint64_t size, uint8_t associativityValue, uint8_t latenc
 {
     DEBUG_LOG(debugLog("inizializzazione cache level"));
     replacementPolicy = std::make_unique<LRUReplacementPolicy>(numSets, associativityValue);
-    writePolicy = std::make_unique<WriteThroughAllocate>();
+    writePolicy = std::make_unique<WriteBackAllocate>();
 
     eventHandler.setContext(static_cast<void*>(this)); // Set the context pointer for the cache controller to access its own state or data when processing requests
 
@@ -23,7 +23,7 @@ CacheLevel::CacheLevel(uint64_t size, uint8_t associativityValue, uint8_t latenc
                                             &CacheLevel::onFillWrapper); // Register the onFillWrapper function to handle filling a cache line with data from the next level or
                                                                          // memory based on the cache request and address
     eventHandler.registerLookupCacheEvent(&CacheLevel::lookupWrapper);   // Register the lookupWrapper function to handle cache lookup events
-
+    eventHandler.registerHandleRequestEvent(EventHandlerCacheEventType::CACHE_WRITE_BACK, &CacheLevel::onWriteBackWrapper); // Register the onWriteBackWrapper function to handle writing back a cache line to the next level or memory based on the cache request and address information
     DEBUG_LOG(debugLog("inizializzazione cache level completata"));
 }
 
@@ -50,9 +50,18 @@ void CacheLevel::onHitCrossLinesWrapper(void* context, CacheEventPayload& payloa
 void CacheLevel::onFillWrapper(void* context, CacheEventPayload& payload)
 {
     auto* cacheLevel = static_cast<CacheLevel*>(context); // Cast the context pointer to a CacheLevel pointer
-    cacheLevel->onFill(
+   
+        cacheLevel->onFill(
         payload.addressInfo1, payload.request,
         *(payload.line)); // Call the onFill function to handle filling a cache line with data from the next level or memory based on the cache request and address information
+}
+
+void CacheLevel::onWriteBackWrapper(void* context, CacheEventPayload& payload)
+{
+    auto* cacheLevel = static_cast<CacheLevel*>(context); // Cast the context pointer to a CacheLevel pointer
+    cacheLevel->onWriteBack(
+        payload.addressInfo1, payload.request,
+        *(payload.line)); // Call the onWriteBack function to handle writing back a cache line to the next level or memory based on the cache request and address information
 }
 
 LookUpResult CacheLevel::lookupWrapper(void* context, CacheLookupPayload& payload)
@@ -62,6 +71,73 @@ LookUpResult CacheLevel::lookupWrapper(void* context, CacheLookupPayload& payloa
     return cacheLevel->lookupCache(payload.addressInfo, payload.dataType); // Call the lookupCache function to perform the cache lookup and return the result
 }
 
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void CacheLevel::setReplacementPolicy(ReplacementPolicyType policyType)
+{
+    switch (policyType)
+    {
+        case ReplacementPolicyType::LRU:
+            replacementPolicy = std::make_unique<LRUReplacementPolicy>(numSets, associativity);
+            break;
+        case ReplacementPolicyType::PLRU:
+            replacementPolicy = std::make_unique<PLRUReplacementPolicy>(numSets, associativity);
+            break;
+        case ReplacementPolicyType::RANDOM:
+            replacementPolicy = std::make_unique<RandomReplacementPolicy>();
+            break;
+        default:
+            break;
+    }
+}
+
+ReplacementPolicyType CacheLevel::getReplacementPolicyType() const
+{
+   if(auto* lrupolicy = dynamic_cast<LRUReplacementPolicy*>(replacementPolicy.get())) {
+        return ReplacementPolicyType::LRU;
+    } else if(auto* plrupolicy = dynamic_cast<PLRUReplacementPolicy*>(replacementPolicy.get())) {
+        return ReplacementPolicyType::PLRU;
+    } else if(auto* randompolicy = dynamic_cast<RandomReplacementPolicy*>(replacementPolicy.get())) {
+        return ReplacementPolicyType::RANDOM;
+    }
+    return ReplacementPolicyType::NONE;
+}
+
+
+void CacheLevel::setWritePolicy(WritePolicyType policyType)
+{
+    switch (policyType)
+    {
+        case WritePolicyType::WRITE_BACK_NO_ALLOCATE:
+            writePolicy = std::make_unique<WriteBackNoAllocate>();
+            break;
+        case WritePolicyType::WRITE_THROUGH_NO_ALLOCATE:
+            writePolicy = std::make_unique<WriteThroughNoAllocate>();
+            break;
+        case WritePolicyType::WRITE_THROUGH_ALLOCATE:
+            writePolicy = std::make_unique<WriteThroughAllocate>();
+            break;
+        case WritePolicyType::WRITE_BACK_ALLOCATE:
+            writePolicy = std::make_unique<WriteBackAllocate>();
+            break;
+        default:
+            break;
+    }
+}
+
+WritePolicyType CacheLevel::getWritePolicyType() const
+{
+    if(auto* wbnaPolicy = dynamic_cast<WriteBackNoAllocate*>(writePolicy.get())) {
+        return WritePolicyType::WRITE_BACK_NO_ALLOCATE;
+    } else if(auto* wtnaPolicy = dynamic_cast<WriteThroughNoAllocate*>(writePolicy.get())) {
+        return WritePolicyType::WRITE_THROUGH_NO_ALLOCATE;
+    } else if(auto* wtaPolicy = dynamic_cast<WriteThroughAllocate*>(writePolicy.get())) {
+        return WritePolicyType::WRITE_THROUGH_ALLOCATE;
+    } else if(auto* wbaPolicy = dynamic_cast<WriteBackAllocate*>(writePolicy.get())) {
+        return WritePolicyType::WRITE_BACK_ALLOCATE;
+    }
+    return WritePolicyType::NONE;
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 void CacheLevel::execute_operation()
@@ -186,7 +262,7 @@ void CacheLevel::onHit(const AddressInfo& addressInfo, CacheRequest& request)
             return;
         }
 
-        if (request.type == RequestType::WRITE || request.type == RequestType::WRITE_AFTER_FILL)
+        if (request.type == RequestType::WRITE_THROUGH || request.type == RequestType::WRITE_BACK)
         {
             writeSingleLine(addressInfo, request);
             return;
@@ -385,7 +461,7 @@ void CacheLevel::onMiss(CacheRequest& request)
 void CacheLevel::propagateWriteToNextLevel(CacheRequest& request, bool propagateCallback)
 {
     auto writeRequest = CacheRequest();       // Create a new cache request based on the original request to propagate the write operation to the next cache level or memory
-    writeRequest.type = RequestType::WRITE;   // Set the request type to WRITE for the new cache request
+    writeRequest.type = RequestType::WRITE_THROUGH;   // Set the request type to WRITE for the new cache request
     writeRequest.address = request.address;   // Set the address for the new cache request to
     writeRequest.dataType = request.dataType; // Set the data type for the new cache request to match the original request
     writeRequest.data = request.data;         // Set the data for the new cache request to match the original request
@@ -399,6 +475,7 @@ void CacheLevel::propagateWriteToNextLevel(CacheRequest& request, bool propagate
     }
     else
     {
+        writeRequest.type = RequestType::WRITE; // Set the request type to WRITE_MEMORY for the new cache request if there is no next cache level
         bus.getCPU().getCacheManager().getMemoryScheduler().scheduleMemoryRequest(
             std::move(writeRequest)); // Schedule the write request to be processed by the memory scheduler if there is no next cache level
     }
@@ -430,7 +507,6 @@ void CacheLevel::readSingleLine(const AddressInfo& addressInfo, CacheRequest& re
     }
     else
     {
-       
 #ifdef GUI_ENABLED
         result.success = false;                                             // Set the result to failure for a miss within a single cache line
         result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
@@ -533,6 +609,7 @@ void CacheLevel::writeSingleLine(const AddressInfo& addressInfo, CacheRequest& r
         }
         else // If the write policy is set to write-back
         {
+            
             line->dirty = true; // Mark the cache line as dirty since it has been modified
         }
     }
@@ -653,6 +730,17 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
                                                       AddressInfo(0, 0, 0, 0));
 #endif
         onEviction(controller.decodeAddress(victimAddress), victim);
+       
+        std::array<CacheLevel*, 2>& pathToInvalidate = (type == CacheLevelType::L1D) ? L1Dpath : L1Ipath;
+        for (CacheLevel* parentLevel : pathToInvalidate)
+        {
+            if (parentLevel == nullptr)
+                continue;
+            AddressInfo parentAddressInfo = parentLevel->controller.decodeAddress(victimAddress);
+            CacheLine* parentLine = parentLevel->storage.findLine(parentAddressInfo.setIndex, parentAddressInfo.tag);
+            parentLine->valid = false; // Invalidate the corresponding cache line in the parent level if it exists to maintain cache coherence and ensure that the data is not used after being evicted from the current level
+        }
+        
     }
 
     // no need to check dirty, because this mecanic is done when we create the fill request in others levels
@@ -682,10 +770,53 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
     // and the replacement policy will be updated accordingly to reflect the most recently used line
 }
 
+void CacheLevel::onWriteBack(const AddressInfo& addressInfo, [[maybe_unused]] CacheRequest& request,  CacheLine& line)
+{
+    DEBUG_LOG(debugLog("scrittura back"));
+
+#ifdef GUI_ENABLED
+    Result result{};
+#endif
+    uint64_t address = addressInfo.address - addressInfo.offset; // Calculate the starting address of the cache line based on the address information and offset
+    AddressInfo addressInfoCurrentLevel = controller.decodeAddress(address); // Decode the starting address of the cache line to get the set index and tag for the current cache level
+    CacheLine* lineToWriteBack = storage.findLine(addressInfoCurrentLevel.setIndex, addressInfoCurrentLevel.tag); // Find the cache line to write back based on the set index and tag from the address information
+    if (lineToWriteBack != nullptr) // If a matching cache line is found for the write-back operation
+    {
+        std::memcpy(lineToWriteBack->data.data(), line.data.data(),
+                    size_t(request.dataType)); // Copy the data from the request's data buffer to the cache line based on the offset and data type
+#ifdef GUI_ENABLED             // Indicate that the request was successful if a matching cache line is found and the data is written successfully
+        result.success = true; // Set the result to success for a hit within a single cache line
+        result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
+        result.errorInfo.event = EventType::CACHE_WRITE;
+        result.errorInfo.error = ErrorType::NONE;
+
+        EventLog::getInstance().pushCacheDataLogEntry(std::move(result), &(lineToWriteBack->data), static_cast<LineData*>(nullptr), addressInfo,
+                                                      AddressInfo(0, 0, 0, 0)); // Log the cache hit event with the address and data from the cache line
+#endif
+
+      
+    }
+    else
+    {
+#ifdef GUI_ENABLED                                                          // Indicate that the request was not successful if no matching cache line is found
+        result.success = false;                                             // Set the result to failure for a miss within a single cache line
+        result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
+        result.errorInfo.event = EventType::CACHE_WRITE;
+        result.errorInfo.error = ErrorType::OUT_OF_BOUNDS;
+
+        EventLog::getInstance().pushCacheDataLogEntry(std::move(result), static_cast<LineData*>(nullptr), static_cast<LineData*>(nullptr), AddressInfo(0, 0, 0, 0),
+                                                      AddressInfo(0, 0, 0, 0));
+#endif
+    }
+
+
+}
+
+
 void CacheLevel::onEviction(const AddressInfo& addressInfo, const CacheLine& line)
 {
     CacheRequest writeBack;
-    writeBack.type = RequestType::WRITE;
+    writeBack.type = RequestType::WRITE_BACK;
     writeBack.address = addressInfo.address; // indirizzo ricostruito della linea vittima
     writeBack.dataType = TypeofData::ARRAY_64B;
     writeBack.requestID = 0;
@@ -698,9 +829,14 @@ void CacheLevel::onEviction(const AddressInfo& addressInfo, const CacheLine& lin
     pendingRequest.line = std::move(victim);
 
     if (nextLevel != nullptr)
+    {
         nextLevel->schedulePendingRequest(std::move(pendingRequest));
-    else
+    }
+    else{
+        pendingRequest.request.type = RequestType::WRITE;
         bus.getCPU().getCacheManager().getMemoryScheduler().schedulePendingRequest(std::move(pendingRequest));
+    }
+       
 }
 
 void CacheLevel::fillToL1D(CacheLine* line, const AddressInfo& addressInfo)

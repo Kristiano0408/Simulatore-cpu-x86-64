@@ -75,7 +75,7 @@ void CacheManager::execute_operation()
 void CacheManager::flushAllCaches()
 {
     // L1D → L2
-    L1DCache.getStorage().flush([&](uint64_t address, const CacheLine& line)
+    L1DCache.getStorage().flush([&](uint64_t address, CacheLine& line, bool dirty)
         {
             AddressInfo info = L2Cache.getController().decodeAddress(address);
 
@@ -92,20 +92,21 @@ void CacheManager::flushAllCaches()
                 }
                 else
                 {
-                    
+                    line.tag = infoL3.tag; // Update the tag of the line to match the tag in L3
                     // If the line is found in L3, we write to L3
-                    L3Cache.getStorage().loadLine(infoL3.setIndex, line, static_cast<uint8_t>(lineIndexL3));
+                    L3Cache.getStorage().loadLine(infoL3.setIndex, line, static_cast<uint8_t>(lineIndexL3), dirty); // Mark the line as dirty since it was modified in L1D
                 }
             }
             else
             {
+                line.tag = info.tag; // Update the tag of the line to match the tag in L2
                 // If the line is found in L2, we write to L2
-                L2Cache.getStorage().loadLine(info.setIndex, line, static_cast<uint8_t>(lineIndex));
+                L2Cache.getStorage().loadLine(info.setIndex, line, static_cast<uint8_t>(lineIndex), dirty); // Mark the line as dirty since it was modified in L1D
             }
         });
 
     // L2 → L3
-    L2Cache.getStorage().flush([&](uint64_t address, const CacheLine& line)
+    L2Cache.getStorage().flush([&](uint64_t address, CacheLine& line, bool dirty)
         {
             AddressInfo info = L3Cache.getController().decodeAddress(address);
 
@@ -117,13 +118,15 @@ void CacheManager::flushAllCaches()
             }
             else
             {
+                line.tag = info.tag; // Update the tag of the line to match the tag in L3
                 // If the line is found in L3, we write to L3
-                L3Cache.getStorage().loadLine(info.setIndex, line, static_cast<uint8_t>(lineIndex));
+                L3Cache.getStorage().loadLine(info.setIndex, line, static_cast<uint8_t>(lineIndex), dirty); // Mark the line as dirty since it was modified in L2
             }
         });
 
     // L3 → RAM
-    L3Cache.getStorage().flush([&](uint64_t address, const CacheLine& line) { bus.getMemory().write(address, line.data); });
+    L3Cache.getStorage().flush([&](uint64_t address,CacheLine& line, bool dirty) { bus.getMemory().write(address, line.data); }); 
+
 }
 
 

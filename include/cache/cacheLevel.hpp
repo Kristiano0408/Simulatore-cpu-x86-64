@@ -49,6 +49,8 @@ private:
     static void onHitCrossLinesWrapper(void* context, CacheEventPayload& payload); // Wrapper function to trigger a cache hit cross
                                                                                    // lines event for logging or debugging purposes
     static void onFillWrapper(void* context, CacheEventPayload& payload);
+    static void onWriteBackWrapper(void* context, CacheEventPayload& payload); // Wrapper function to trigger a cache write back event for logging or debugging purposes
+                                                                                   //
     static LookUpResult lookupWrapper(void* context, CacheLookupPayload& payload); // Wrapper function to trigger a cache lookup event
                                                                                    // for logging or debugging purposes
 
@@ -90,7 +92,8 @@ public:
     void onHitCrossLines(const AddressInfo& addressInfo1, const AddressInfo& addressInfo2, CacheRequest& request); // Function to handle cache hit events that span across two cache
                                                                                                                    // lines based on address information and cache request
     void onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRequest& request, CacheLine& line); // Function to handle filling a cache line with data from the next level
-                                                                                                          // or memory based on the cache request and address information
+    void onWriteBack(const AddressInfo& addressInfo, [[maybe_unused]] CacheRequest& request, CacheLine& line); // Function to handle writing back a cache line to the next level
+                                                                                                            // or memory based on the cache request and address information
     // void onMissCrossLines(const AddressInfo& addressInfo, CacheRequest& request); // Function to handle cache miss
     // events that span across two cache lines based on address information and cache request
     void scheduleRequest(CacheRequest&& request);                 // Function to schedule a cache request for processing by the cache scheduler
@@ -137,6 +140,12 @@ public:
     CacheStorage& getStorage() { return storage; }
 
     CacheController& getController() { return controller; }
+
+    void setReplacementPolicy(ReplacementPolicyType policyType); // Function to set the replacement policy for the cache level based on the specified policy type
+    ReplacementPolicyType getReplacementPolicyType() const; // Function to get the type of replacement policy used by the cache level
+
+    void setWritePolicy(WritePolicyType policyType); // Function to set the write policy for the cache level based on the specified policy type
+    WritePolicyType getWritePolicyType() const; // Function to get the type of write policy used by the cache level
 
     void eraseResponses(uint64_t IDfrom);
 

@@ -51,6 +51,25 @@ void bind_cacheManager(py::module &m) {
         .value("ARRAY_64B", TypeofData::ARRAY_64B)
         .value("ARRAY_128B", TypeofData::ARRAY_128B)
         .value("UNKNOWN", TypeofData::UNKNOWN);
+
+    py::enum_<CacheLevelType>(m, "CacheLevelType")
+        .value("L1I", CacheLevelType::L1I)
+        .value("L1D", CacheLevelType::L1D)
+        .value("L2", CacheLevelType::L2)
+        .value("L3", CacheLevelType::L3);
+
+    py::enum_<ReplacementPolicyType>(m, "CacheReplacementPolicy")
+        .value("LRU", ReplacementPolicyType::LRU)
+        .value("PLRU", ReplacementPolicyType::PLRU)
+        .value("RANDOM", ReplacementPolicyType::RANDOM)
+        .value("NONE", ReplacementPolicyType::NONE);
+
+    py::enum_<WritePolicyType>(m, "CacheWritePolicy")
+        .value("WRITE_BACK_NO_ALLOCATE", WritePolicyType::WRITE_BACK_NO_ALLOCATE)
+        .value("WRITE_THROUGH_NO_ALLOCATE", WritePolicyType::WRITE_THROUGH_NO_ALLOCATE)
+        .value("WRITE_THROUGH_ALLOCATE", WritePolicyType::WRITE_THROUGH_ALLOCATE)
+        .value("WRITE_BACK_ALLOCATE", WritePolicyType::WRITE_BACK_ALLOCATE)
+        .value("NONE", WritePolicyType::NONE);
         
     py::class_<CacheRequest>(m, "CacheRequest")
         .def(py::init<>())
@@ -75,7 +94,12 @@ void bind_cacheManager(py::module &m) {
         .def_readonly("requestState", &PendingRequest::state);
 
     py::class_<CacheLevel>(m, "CacheLevel")
-        .def("getPendingRequests", &CacheLevel::getPendingRequests, py::return_value_policy::reference_internal);
+        .def("getPendingRequests", &CacheLevel::getPendingRequests, py::return_value_policy::reference_internal)
+        .def("getReplacementPolicyType", &CacheLevel::getReplacementPolicyType, py::return_value_policy::reference_internal)
+        .def("getWritePolicyType", &CacheLevel::getWritePolicyType, py::return_value_policy::reference_internal)
+        .def("setReplacementPolicy", &CacheLevel::setReplacementPolicy)
+        .def("setWritePolicy", &CacheLevel::setWritePolicy);
+
 
     py::class_<MemoryScheduler>(m, "MemoryScheduler")
         .def("getPendingRequests", &MemoryScheduler::getPendingRequests, py::return_value_policy::reference_internal);

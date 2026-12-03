@@ -16,7 +16,8 @@ enum class RequestType : uint8_t
     WRITE_AFTER_FILL,
     PREFETCH, // For prefetching cache lines
     NONE,
-    WRITE_BACK, // For writing back dirty cache lines to lower levels or RAM
+    WRITE_THROUGH, // For writing data to the next level of cache or memory
+    WRITE_BACK,    // For writing data back to the next level of cache or memory
     // LINE_FROM_RAM // For getting lines on l3 misses
 };
 
@@ -87,6 +88,22 @@ enum class LookUpResult : uint8_t
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 
+enum class ReplacementPolicyType : uint8_t
+{
+    LRU,
+    PLRU,
+    RANDOM,
+    NONE
+};
+
+enum class WritePolicyType : uint8_t
+{
+    WRITE_BACK_NO_ALLOCATE,
+    WRITE_THROUGH_NO_ALLOCATE,
+    WRITE_THROUGH_ALLOCATE,
+    WRITE_BACK_ALLOCATE,
+    NONE
+};
 // basic structure for the cache line
 // it contains the data, the tag, the valid bit and the dirty bit
 struct CacheLine // in caso separare metadati da dati per cache locability
@@ -144,11 +161,12 @@ struct PendingRequest
     uint16_t remainingLatency; // Remaining latency in ticks
     RequestState state = RequestState::IDLE;
 
-    PendingRequest(CacheRequest&& req, uint16_t latency) : request(req), remainingLatency(latency) {}
+    PendingRequest(CacheRequest&& req, uint16_t latency) : request(std::move(req)), remainingLatency(latency) {}
 
-    PendingRequest(CacheRequest&& req, uint16_t latency, CacheLine res) : line(res), request(req), remainingLatency(latency) {}
-    PendingRequest(CacheRequest&& req, uint16_t latency, RequestState st) : request(req), remainingLatency(latency), state(st) {}
-    PendingRequest(CacheRequest&& req, CacheLine res) : line(res), request(req) {}
+
+    PendingRequest(CacheRequest&& req, uint16_t latency, CacheLine res) : line(res), request(std::move(req)), remainingLatency(latency) {}
+    PendingRequest(CacheRequest&& req, uint16_t latency, RequestState st) : request(std::move(req)), remainingLatency(latency), state(st) {}
+    PendingRequest(CacheRequest&& req, CacheLine res) : line(res), request(std::move(req)) {}
     PendingRequest() : remainingLatency(0) {}
 };
 

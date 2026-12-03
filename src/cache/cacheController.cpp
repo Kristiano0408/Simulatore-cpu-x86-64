@@ -32,6 +32,15 @@ void CacheController::handleRequest(PendingRequest& request)
         cacheEventHandler.triggerHandleRequestEvent(EventHandlerCacheEventType::CACHE_FILL, payloadFill); // Trigger a cache fill event for logging or debugging purposes
         return;
     }
+    if(cacheRequest.type == RequestType::WRITE_BACK) // If the request is a WRITE_BACK request and it's a hit, we need to write back the cache line to the next level or memory
+    {
+        DEBUG_LOG(debugLog("write back request ricevuta"));
+        printf("write back request ricevuta\n");
+        CacheEventPayload payloadWriteBack =
+            CacheEventPayload(addressInfo, cacheRequest, &(request.line)); // Create a payload for the write back event with the address information and cache request
+        cacheEventHandler.triggerHandleRequestEvent(EventHandlerCacheEventType::CACHE_WRITE_BACK, payloadWriteBack); // Trigger a cache write back event for logging or debugging purposes
+        return;
+    }
     if (cacheRequest.type == RequestType::READ_AFTER_FILL || cacheRequest.type == RequestType::WRITE_AFTER_FILL)
     {
         DEBUG_LOG(debugLog("cache hit"));

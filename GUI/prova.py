@@ -48,6 +48,12 @@ class SimulatorGUI(QMainWindow):
         self.addDockWidget(DockArea.RightDockWidgetArea, self.cache_dock)
         self.addDockWidget(DockArea.BottomDockWidgetArea, self.pipeline_dock)
 
+        l1Cache = self.cache.getL1DCache()
+        replacement_policy = l1Cache.getReplacementPolicyType()
+        print(f"L1 Cache Replacement Policy: {replacement_policy}")
+        l1Cache.setReplacementPolicy(simulator.CacheReplacementPolicy.RANDOM)
+        print(f"L1 Cache Replacement Policy after change: {l1Cache.getReplacementPolicyType()}")
+
         
 
         """self.memory.setDataPartial([

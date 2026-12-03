@@ -80,7 +80,7 @@ void CacheStorage::invalidateLineByAddress(AddressInfo addressInfo)
 }
 
 
-void CacheStorage::loadLine(uint32_t setIndex, const CacheLine& line, uint8_t lineIndex)
+void CacheStorage::loadLine(uint32_t setIndex, const CacheLine& line, uint8_t lineIndex, bool dirty)
 {
     CacheSet& set = sets[setIndex]; // Get the cache set based on the set index
     CacheLine& targetLine = set.lines[lineIndex]; // Get the target cache line based on the line index
@@ -88,6 +88,6 @@ void CacheStorage::loadLine(uint32_t setIndex, const CacheLine& line, uint8_t li
     targetLine.data = line.data; // Load the data into the target cache line
     targetLine.tag = line.tag; // Set the tag for the target cache line
     targetLine.valid = true; // Mark the target cache line as valid
-    targetLine.dirty = false; // Mark the target cache line as not dirty since it's being loaded with new data
+    targetLine.dirty = dirty; // Mark the target cache line as dirty or not based on the parameter
 
 }

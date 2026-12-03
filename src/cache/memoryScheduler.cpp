@@ -149,7 +149,7 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
 
                 //sending to L1 also teh original request to hit and responde to cpu
                 originalRequest.type = RequestType::WRITE;
-                DEBUG_LOG(debugLog("invio richeista originale"));
+                DEBUG_LOG(debugLog("invio richiesta originale"));
                 bus.getCPU().getCacheManager().getL3Cache().schedulePendingRequest(std::move(pendingRequest));
                 
             break;

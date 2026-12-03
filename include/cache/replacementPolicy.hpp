@@ -79,6 +79,7 @@ class RandomReplacementPolicy : public ReplacementPolicy
         std::mt19937 gen;
     public:
         RandomReplacementPolicy(){gen.seed(rd());}
+        void initializeSet([[maybe_unused]] uint8_t associativity) override {}; // No state to initialize for random replacement policy
         uint8_t selectLineToReplace(CacheSet& set) override; // Override of the function to select a line to replace based on random policy
         void updateOnAccess([[maybe_unused]] CacheSet& set, [[maybe_unused]] uint8_t lineIndex) override {} // No state to update on access for random replacement policy
         void onLineLoaded([[maybe_unused]] CacheSet& set, [[maybe_unused]] uint8_t lineIndex) override {} // No state to update when a line is loaded for random replacement policy

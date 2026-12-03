@@ -9,6 +9,7 @@ enum class EventHandlerCacheEventType : uint8_t
     CACHE_MISS,
     CACHE_FILL,
     CACHE_LOOKUP,
+    CACHE_WRITE_BACK,
     COUNT // Represents the total number of event types
 };
 
