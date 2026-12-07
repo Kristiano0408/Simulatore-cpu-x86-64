@@ -59,7 +59,9 @@ void bind_eventLog(py::module &m) {
 
     py::class_<OperandDataLogEntry>(m, "OperandDataLogEntry")
         .def_readonly("logEntry", &OperandDataLogEntry::logEntry)
-        .def_readonly("operandValue", &OperandDataLogEntry::operandValue);
+        .def_readonly("operandValue", &OperandDataLogEntry::operandValue)
+        .def_readonly("operandType", &OperandDataLogEntry::operandType)
+        .def_readonly("operandRegister", &OperandDataLogEntry::operandRegister);
 
     py::class_<EventLog>(m, "EventLog")
         .def_static("getInstance", &EventLog::getInstance, py::return_value_policy::reference)

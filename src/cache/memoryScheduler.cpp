@@ -182,6 +182,12 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
 
             break;
         }
+        
+        case RequestType::WRITE_BACK:
+        {
+            bus.getMemory().write(lineAddress, pendingRequest.line.data);
+            break;
+        }
         default:
             break;
     }

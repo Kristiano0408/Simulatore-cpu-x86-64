@@ -11,7 +11,7 @@ CacheLevel::CacheLevel(uint64_t size, uint8_t associativityValue, uint8_t latenc
 {
     DEBUG_LOG(debugLog("inizializzazione cache level"));
     replacementPolicy = std::make_unique<LRUReplacementPolicy>(numSets, associativityValue);
-    writePolicy = std::make_unique<WriteBackAllocate>();
+    writePolicy = std::make_unique<WriteThroughAllocate>();
 
     eventHandler.setContext(static_cast<void*>(this)); // Set the context pointer for the cache controller to access its own state or data when processing requests
 
@@ -222,7 +222,7 @@ LookUpResult CacheLevel::lookupCache(const AddressInfo& addressInfo, TypeofData 
         result.success = false;                                             // Set the result to failure for a miss across two cache lines
         result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
         result.errorInfo.event = EventType::CACHE_MISS;
-        result.errorInfo.error = ErrorType::OUT_OF_BOUNDS;
+        result.errorInfo.error = ErrorType::LINE_NOT_FOUND;
         EventLog& log = EventLog::getInstance();
         log.pushCacheDataLogEntry({std::move(result)}, static_cast<LineData*>(nullptr), static_cast<LineData*>(nullptr), addressInfo,
                                   AddressInfo(uint64_t(0), uint64_t(0), uint64_t(0), uint64_t(0))); // Log the cache miss event with the address and data from the first cache line
@@ -233,7 +233,7 @@ LookUpResult CacheLevel::lookupCache(const AddressInfo& addressInfo, TypeofData 
     result.success = false;                                             // Set the result to failure for a miss within a single cache line
     result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
     result.errorInfo.event = EventType::CACHE_MISS;
-    result.errorInfo.error = ErrorType::OUT_OF_BOUNDS;
+    result.errorInfo.error = ErrorType::LINE_NOT_FOUND;
 
     EventLog::getInstance().pushCacheDataLogEntry(
         std::move(result), static_cast<LineData*>(nullptr), static_cast<LineData*>(nullptr), addressInfo,
@@ -784,7 +784,9 @@ void CacheLevel::onWriteBack(const AddressInfo& addressInfo, [[maybe_unused]] Ca
     {
         std::memcpy(lineToWriteBack->data.data(), line.data.data(),
                     size_t(request.dataType)); // Copy the data from the request's data buffer to the cache line based on the offset and data type
-#ifdef GUI_ENABLED             // Indicate that the request was successful if a matching cache line is found and the data is written successfully
+        lineToWriteBack->valid = true; // Mark the cache line as valid
+        lineToWriteBack->dirty = true;
+                    #ifdef GUI_ENABLED             // Indicate that the request was successful if a matching cache line is found and the data is written successfully
         result.success = true; // Set the result to success for a hit within a single cache line
         result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
         result.errorInfo.event = EventType::CACHE_WRITE;
@@ -798,7 +800,8 @@ void CacheLevel::onWriteBack(const AddressInfo& addressInfo, [[maybe_unused]] Ca
     }
     else
     {
-#ifdef GUI_ENABLED                                                          // Indicate that the request was not successful if no matching cache line is found
+        onEviction(addressInfoCurrentLevel, line); // If no matching cache line is found for the write-back operation, call the onEviction function to handle the eviction of the cache line and propagate the write-back to the next level or memory
+#ifdef GUI_ENABLED                                                         
         result.success = false;                                             // Set the result to failure for a miss within a single cache line
         result.errorInfo.source = getComponentTypeFromCacheLevelType(type); // Set the source of the error information based on the cache level type
         result.errorInfo.event = EventType::CACHE_WRITE;
@@ -833,7 +836,7 @@ void CacheLevel::onEviction(const AddressInfo& addressInfo, const CacheLine& lin
         nextLevel->schedulePendingRequest(std::move(pendingRequest));
     }
     else{
-        pendingRequest.request.type = RequestType::WRITE;
+        pendingRequest.request.type = RequestType::WRITE_BACK;
         bus.getCPU().getCacheManager().getMemoryScheduler().schedulePendingRequest(std::move(pendingRequest));
     }
        

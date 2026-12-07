@@ -45,12 +45,14 @@ void EventLog::pushMemoryDataLogEntry(Result&& result, LineData* lineData, uint6
     logs.memoryDataLogs.push(std::move(entry));
 }
 
-void EventLog::pushOperandDataLogEntry(Result&& result, uint64_t operandValue) 
+void EventLog::pushOperandDataLogEntry(Result&& result, uint64_t operandValue, OperandType operandType, Register operandRegister) 
 {
     OperandDataLogEntry entry{};
     entry.logEntry.result = std::move(result);
     entry.logEntry.timestamp = (clockTicks != nullptr) ? *clockTicks : 0; // Use the current clock ticks if available, otherwise default to 0
     entry.operandValue = operandValue;
+    entry.operandType = operandType;
+    entry.operandRegister = operandRegister;
     logs.operandDataLogs.push(std::move(entry));
 }
 

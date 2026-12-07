@@ -15,6 +15,10 @@ class MenuBar(QMenuBar):
         self.file_menu.addAction(self.save_stats_to_json_action)
 
         self.view_menu = self.addMenu("View")
+        self.showlogs_action = QAction("Show Logs", self)
+        self.showcache_action = QAction("Show Cache", self)
+        self.view_menu.addAction(self.showlogs_action)
+        self.view_menu.addAction(self.showcache_action)
 
         self.run_menu = self.addMenu("Run")
         self.run_steps_action = QAction("Run Steps", self)

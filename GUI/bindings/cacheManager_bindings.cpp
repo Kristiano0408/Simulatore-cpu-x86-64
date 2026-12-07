@@ -13,8 +13,7 @@ void bind_cacheManager(py::module &m) {
     py::class_<CacheLine>(m, "CacheLine")
         .def(py::init<>())
         .def_property_readonly("data", [](const CacheLine &line) {
-            std::vector<uint8_t> data;
-            data.reserve(sizeof(line.data));
+            std::vector<uint8_t> data(sizeof(line.data));
             std::memcpy(data.data(), line.data.data(), sizeof(line.data));
             return data;
         })
@@ -22,6 +21,11 @@ void bind_cacheManager(py::module &m) {
         .def_readonly("lastAccessTime", &CacheLine::lastAccessTime)
         .def_readonly("valid", &CacheLine::valid)
         .def_readonly("dirty", &CacheLine::dirty);
+
+    py::class_<CacheSet>(m, "CacheSet")
+        .def(py::init<>())
+        .def_readonly("lines", &CacheSet::lines)
+        .def_readonly("setIndex", &CacheSet::setIndex);
 
     py::enum_<RequestState>(m, "RequestState")
         .value("IDLE", RequestState::IDLE)
@@ -93,19 +97,28 @@ void bind_cacheManager(py::module &m) {
         .def_readonly("remainingLatency", &PendingRequest::remainingLatency)
         .def_readonly("requestState", &PendingRequest::state);
 
+    py::class_<CacheStorage>(m, "CacheStorage")
+        .def("getSet", &CacheStorage::getSet, py::return_value_policy::reference_internal)
+        .def("getSets", &CacheStorage::getSets, py::return_value_policy::reference_internal);
+
+    
+
     py::class_<CacheLevel>(m, "CacheLevel")
         .def("getPendingRequests", &CacheLevel::getPendingRequests, py::return_value_policy::reference_internal)
         .def("getReplacementPolicyType", &CacheLevel::getReplacementPolicyType, py::return_value_policy::reference_internal)
         .def("getWritePolicyType", &CacheLevel::getWritePolicyType, py::return_value_policy::reference_internal)
         .def("setReplacementPolicy", &CacheLevel::setReplacementPolicy)
-        .def("setWritePolicy", &CacheLevel::setWritePolicy);
+        .def("setWritePolicy", &CacheLevel::setWritePolicy)
+        .def("getAssociativity", &CacheLevel::getAssociativity)
+        .def("getNumSets", &CacheLevel::getNumSets)
+        .def("getStorage", &CacheLevel::getStorage, py::return_value_policy::reference_internal);
 
 
     py::class_<MemoryScheduler>(m, "MemoryScheduler")
         .def("getPendingRequests", &MemoryScheduler::getPendingRequests, py::return_value_policy::reference_internal);
     
     py::class_<CacheManager>(m, "CacheManager")
-        .def("getL1Cache", &CacheManager::getL1ICache,py::return_value_policy::reference_internal)
+        .def("getL1ICache", &CacheManager::getL1ICache,py::return_value_policy::reference_internal)
         .def("getL1DCache", &CacheManager::getL1DCache, py::return_value_policy::reference_internal)
         .def("getL2Cache", &CacheManager::getL2Cache, py::return_value_policy::reference_internal)
         .def("getL3Cache", &CacheManager::getL3Cache, py::return_value_policy::reference_internal)

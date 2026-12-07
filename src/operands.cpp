@@ -109,6 +109,7 @@ void fetchMR(Instruction* i, RegisterFile& registers)
     // the source is a register
     source_register = core.regReg;
 
+
     sourceOperand = std::make_unique<RegOperand>(registers.getReg(source_register).raw(), source_register);
     auto destinationOperand = std::make_unique<MemOperand>(address);
 

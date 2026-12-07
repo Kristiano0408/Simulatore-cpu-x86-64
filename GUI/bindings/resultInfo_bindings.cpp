@@ -36,19 +36,17 @@ void bind_result_info(py::module &m) {
         .value("OPERAND", ComponentType::OPERAND)
         .value("ALU_enum", ComponentType::ALU)
         .value("FPU", ComponentType::FPU)
-        .value("UNKNOWN", ComponentType::UNKNOWN)
-        .export_values();
-
+        .value("UNKNOWN", ComponentType::UNKNOWN);
     py::enum_<ErrorType>(m, "ErrorType")
         .value("NONE", ErrorType::NONE)
         .value("INVALID_ADDRESS", ErrorType::INVALID_ADDRESS)
         .value("INVALID_SIZE", ErrorType::INVALID_SIZE)
         .value("OUT_OF_BOUNDS", ErrorType::OUT_OF_BOUNDS)
+        .value("LINE_NOT_FOUND", ErrorType::LINE_NOT_FOUND)
         .value("WRITE_FAIL", ErrorType::WRITE_FAIL)
         .value("READ_FAIL", ErrorType::READ_FAIL)
         .value("UNKNOWN", ErrorType::UNKNOWN)
-        .value("WAITING_MEMORY", ErrorType::WAITING_MEMORY)
-        .export_values();
+        .value("WAITING_MEMORY", ErrorType::WAITING_MEMORY);
 
     py::enum_<EventType>(m, "EventType")
         .value("NONE", EventType::NONE)
@@ -56,11 +54,16 @@ void bind_result_info(py::module &m) {
         .value("CACHE_MISS", EventType::CACHE_MISS)
         .value("RAM_ACCESS", EventType::RAM_ACCESS)
         .value("ERROR", EventType::ERROR)
+        .value("CACHE_READ", EventType::CACHE_READ)
+        .value("CACHE_WRITE", EventType::CACHE_WRITE)
+        .value("CACHE_EVICT", EventType::CACHE_EVICT)
+        .value("CACHE_FILL", EventType::CACHE_FILL)
         .value("CACHE_READ_ERROR", EventType::CACHE_READ_ERROR)
         .value("CACHE_WRITE_ERROR", EventType::CACHE_WRITE_ERROR)
         .value("RAM_READ_ERROR", EventType::RAM_READ_ERROR)
         .value("RAM_WRITE_ERROR", EventType::RAM_WRITE_ERROR)
-        .export_values();
+        .value("OPERAND_SET_VALUE", EventType::OPERAND_SET_VALUE)
+        .value("OPERAND_GET_VALUE", EventType::OPERAND_GET_VALUE);
 
     // Error_Event_Info
     py::class_<Error_Event_Info>(m, "Error_Event_Info")

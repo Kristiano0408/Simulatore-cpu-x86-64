@@ -104,7 +104,6 @@ void HazardUnit::onWriteBackCompleteWrapper(void* context)
         hazardUnit->flushPipeline(instr->getCore().InstructionId);
         hazardUnit->eraseMapAboveID(instr->getCore().InstructionId);
     }
-
     ///empty the  possibly stalled stages for write bacK
     hazardUnit->clearBuffersStalledForWriteBack(instr->getCore().InstructionId);
 
@@ -655,8 +654,10 @@ void HazardUnit::unstalledStages()
     
     for(uint8_t index = 0; index < static_cast<uint8_t>(StageType::COUNT); ++index)
     {
+       
         Queue& queueBlockingStages = blockingInstructions[index];
         PipelineStageStatus& stageInfo = stageInstructionsInfo[index];
+    
         if(!queueBlockingStages.empty() || !stageInfo.stageStatusinfo.bufferStalled)
         {
             continue; // Skip if there are still blocking instructions in the queue
@@ -665,12 +666,15 @@ void HazardUnit::unstalledStages()
         switch (typeOfStage)
         {
             case StageType::DECODE:
+           
                 pipeline.getDecodeOperandFetchBuffer().stalled=false;        //only decode and operand fetch will stall due to the hazard in the nextstage
                 break;
             case StageType::OPERAND_FETCH:
+          
                 pipeline.getOperandFetchExecuteBuffer().stalled=false;
                 break;
             default:
+
                 break;
         }
 
@@ -809,9 +813,11 @@ void HazardUnit::manageAdressCalculationHazards()
         bool stageAuxOperandCouldCauseHazard = (stageAuxOperand.type == OperandType::REGISTER && stageAuxOperand.needWrite);
         bool stageRSPOperandCouldCauseHazard = (stageRspOperand.type == OperandType::REGISTER && stageRspOperand.needWrite);
 
+        // Check for hazards in the current stage
         if(stageDestOperandCouldCauseHazard)
         {
             Register destReg = std::get<Register>(stageDestOperand.operandRef);
+         
             needStall = ((destReg == decodeBaseRegister) || (destReg == decodeIndexRegister)) || (destReg == decodeRMRegister) ? true : false;
         }
         if(stageAuxOperandCouldCauseHazard && !needStall)
@@ -881,9 +887,14 @@ void HazardUnit::manageRegisterHazards()
     bool needStallForFlags = false;
     for(uint8_t stageIndex = finalIndex; stageIndex >= initialIndex; --stageIndex)
     {
+        
         needStall = false;
         PipelineStageStatus& stageInfo = stageInstructionsInfo[static_cast<size_t>(stageIndex)];
         uint64_t stageInstructionId = stageInfo.instructionInfo.instructionID;  
+        if(stageInstructionId == 0)
+        {
+            continue; // Skip empty stages
+        }
 
         if(blockingInstructions[static_cast<size_t>(StageType::OPERAND_FETCH)].isInside(stageInstructionId))
         {
@@ -906,13 +917,14 @@ void HazardUnit::manageRegisterHazards()
             auto checkFlagsHazard = [&](Flagbit flag) -> bool
             {
                 return flagsNeeded.test(static_cast<size_t>(flag)) && stageFlagsAffected.test(static_cast<size_t>(flag));
+                
             };
 
             needStallForFlags = checkFlagsHazard(Flagbit::CF) || checkFlagsHazard(Flagbit::PF) || checkFlagsHazard(Flagbit::AF) ||
                                 checkFlagsHazard(Flagbit::ZF) || checkFlagsHazard(Flagbit::SF) || checkFlagsHazard(Flagbit::OF);
         }
 
-        if(!stageDestOperandCouldCauseHazard && !stageAuxOperandCouldCauseHazard && !stageRSPOperandCouldCauseHazard)
+        if(!stageDestOperandCouldCauseHazard && !stageAuxOperandCouldCauseHazard && !stageRSPOperandCouldCauseHazard && !needStallForFlags)
         {
             continue; // Skip if the stage has no destination, aux, or RSP operand that could cause a hazard
         }

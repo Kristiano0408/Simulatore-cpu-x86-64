@@ -1,6 +1,11 @@
+
 import simulator
 from docks import CacheDock, RegisterDock, MemoryDock, PipelineDock
 from menuBar import MenuBar
+from fileManager import FileManager
+from logsWindow import LogsWindow
+from cacheView import CacheView
+from signals import Signals
 from PySide6.QtWidgets import QApplication,QMainWindow,QWidget, QFileDialog, QMessageBox
 from PySide6.QtGui import QShortcut, QKeySequence, QAction
 import PySide6.QtCore as QtCore
@@ -22,12 +27,8 @@ class SimulatorGUI(QMainWindow):
         super().__init__()
         self.resize(1200, 800)
 
-        self.setMenuBar(MenuBar(self))
-        self.menuBar().open_file_action.triggered.connect(self.open_program)
-        self.menuBar().run_steps_action.triggered.connect(self.run_steps)
-        self.menuBar().run_all_action.triggered.connect(self.run_all)
-
-
+        self.signals = Signals()
+        self.signals.cache_updated.connect(self.onCacheUpdated)  # Connect the cache_updated signal to the onCacheUpdated method
 
         self.bus = simulator.Bus()
         self.cpu = self.bus.getCPU()
@@ -37,6 +38,23 @@ class SimulatorGUI(QMainWindow):
         self.cache = self.cpu.getCacheManager()
         self.cycle = 0
         self.finished = False
+        
+        self.file_manager = FileManager()
+        self.logs_window = LogsWindow(self)
+        self.log_window_opened = False
+        self.cache_view = CacheView(self)
+        self.cache_view_opened = False
+
+        self.setMenuBar(MenuBar(self))
+        self.menuBar().open_file_action.triggered.connect(self.open_program)
+        self.menuBar().run_steps_action.triggered.connect(self.run_steps)
+        self.menuBar().run_all_action.triggered.connect(self.run_all)
+        self.menuBar().showlogs_action.triggered.connect(self.show_logs_window)
+        self.menuBar().showcache_action.triggered.connect(self.show_cache_view)
+
+
+
+       
 
         self.setCentralWidget(QWidget())
         self.register_dock = RegisterDock(self)
@@ -69,27 +87,17 @@ class SimulatorGUI(QMainWindow):
             0x41, 0xB8, 0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00,
         ], 0)"""
 
-        self.registers.getReg(simulator.Register.RSI).setRaw(0x100)
-        self.registers.getReg(simulator.Register.RAX).setRaw(0xCAFEBABE)
-        self.register_dock.update_register_labels()
-
         
 
     def drain_logs(self):
+
         """Drain all EventLog queues to prevent overflow."""
         event_log = simulator.EventLog.getInstance()
-        while event_log.getCacheDataLogSize() > 0:
-            event_log.getCacheDataLogEntry()
-        while event_log.getMemoryDataLogSize() > 0:
-            event_log.getMemoryDataLogEntry()
-        while event_log.getOperandDataLogSize() > 0:
-            event_log.getOperandDataLogEntry()
-        while event_log.getGeneralLogSize() > 0:
-            event_log.getGeneralLogEntry()
+        self.logs_window.load_logs(event_log)
+        
 
-    def program_loaded(self):
-        memory_data = self.memory.getData()[0:1]
-        if memory_data == [0x00]:
+    def program_loaded(self): #possibile uso di file_manager.file_name per verificare se un programma è stato caricato
+        if self.file_manager.file_name is None:
             print("Program Not loaded. Please load a program before executing steps.")
             print_dialog = QMessageBox(self)
             print_dialog.warning(self, "Program Not Loaded", "Program Not loaded. Please load a program before executing steps.")
@@ -118,6 +126,15 @@ class SimulatorGUI(QMainWindow):
         self.pipeline_dock.update_pipeline_view()
         self.memory_dock.update_memory_view()  # Aggiorna la vista della memoria dopo lo step della CPU
 
+#########################################################################################################################################
+
+    def show_logs_window(self):
+        self.logs_window.show()
+        self.log_window_opened = True
+
+    def show_cache_view(self):
+        self.cache_view.show()
+        self.cache_view_opened = True
     
 
 ###########################################################################################################################################
@@ -130,35 +147,20 @@ class SimulatorGUI(QMainWindow):
             if selected_files:
                 program_path = selected_files[0]
                 type = "bin" if program_path.endswith(".bin") else "txt"
-                self.load_program(program_path, type)
-
-    def load_program(self, program_path, type="bin"):
-        with open(program_path, "r") as file:
-            program_data = file.read()
-            if type == "txt":
-                program_bytes = bytes.fromhex(program_data)
-                self.memory.setDataPartial(list(program_bytes), 0)
-            elif type == "bin":
-                program_bytes = file.read()
-                self.memory.setDataPartial(list(program_bytes), 0)
-            print(f"Program loaded from {program_path} as {type}.")
-            print(f"Program bytes: {list(program_bytes)}")
-
+                program_bytes = self.file_manager.load_program(program_path, type)
+                if program_bytes is not None:
+                    self.memory.setDataPartial(list(program_bytes), 0)  # Load program into memory
+                    self.memory_dock.update_memory_view()  # Update the memory view after loading the program
+    
+    def onCacheUpdated(self):
+        if(self.cache_view_opened):
+            self.cache_view.updateCacheView()
 #############################################################################################################################################
 
     def run_steps(self):
 
         if not self.program_loaded():
             return
-
-        self.cycle += 1
-        print("STEP CPU")
-        self.cpu.cpuStep()
-        self.drain_logs()
-        self.cache_dock.update_cache_view()
-        self.register_dock.update_register_labels()
-        self.pipeline_dock.update_pipeline_view()
-        self.memory_dock.update_memory_view()  # Aggiorna la vista della memoria dopo lo step della CPU
         self.shortcut_space_run_steps = QShortcut(QKeySequence("Space"), self)
         self.shortcut_space_run_steps.activated.connect(self.on_space_press)
         return

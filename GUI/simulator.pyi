@@ -4,7 +4,7 @@ Bindings PyBind11 per il simulatore x86-64
 from __future__ import annotations
 import collections.abc
 import typing
-__all__: list[str] = ['ADC', 'ADD', 'AF', 'ALU', 'ALU_enum', 'AddressInfo', 'AddressingMode', 'Bus', 'CACHE', 'CACHE_HIT', 'CACHE_L1', 'CACHE_L2', 'CACHE_L3', 'CACHE_MISS', 'CACHE_READ_ERROR', 'CACHE_WRITE_ERROR', 'CF', 'CMP', 'CPU', 'CU', 'CacheDataLogEntry', 'CacheLevel', 'CacheLevelType', 'CacheLine', 'CacheManager', 'CacheReplacementPolicy', 'CacheRequest', 'CacheWritePolicy', 'Clock', 'ComponentType', 'DEC', 'DecodeOperandFetchBuffer', 'DecodeStage', 'DummyRegister', 'EMPTY', 'ERROR', 'EmptyOperand', 'ErrorType', 'Error_Event_Info', 'EventLog', 'EventType', 'ExecuteMemoryBuffer', 'ExecuteStage', 'FD', 'FLUSHED', 'FPU', 'FetchDecodeBuffer', 'FetchStage', 'FlagReg', 'Flagbit', 'I', 'IMMEDIATE_TO_ACCUMULATOR', 'IMMEDIATE_TO_MEMORY', 'IMMEDIATE_TO_REGISTER', 'INC', 'INVALID_ADDRESS', 'INVALID_SIZE', 'ImmediateOperand', 'Instruction', 'InstructionCore', 'InstructionDataTransferMode', 'InstructionFlags', 'InstructionInfo', 'LogEntry', 'M', 'MEMORY_DONE', 'MEMORY_TO_MEMORY', 'MEMORY_TO_REGISTER', 'MI', 'MOV', 'MR', 'MemOperand', 'Memory', 'MemoryDataLogEntry', 'MemoryScheduler', 'MemoryStage', 'MemoryWriteBackBuffer', 'NEG', 'NONE', 'OF', 'OI', 'OPERAND', 'OUT_OF_BOUNDS', 'Operand', 'OperandDataLogEntry', 'OperandFetchExecuteBuffer', 'OperandFetchStage', 'OperandType', 'PF', 'PendingRequest', 'Pipeline', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R8', 'R9', 'RAM', 'RAM_ACCESS', 'RAM_READ_ERROR', 'RAM_WRITE_ERROR', 'RAX', 'RBP', 'RBX', 'RCX', 'RDI', 'RDX', 'READY', 'READ_FAIL', 'REGISTER_TO_MEMORY', 'REGISTER_TO_REGISTER', 'RIP', 'RM', 'RSI', 'RSP', 'R_M', 'Reg', 'RegOperand', 'Register', 'RegisterFile', 'RequestState', 'RequestType', 'Result', 'SBB', 'SF', 'SIB', 'STALLED', 'SUB', 'Stage', 'TD', 'TypeofData', 'UNKNOWN', 'WAITING_DEST_OPERAND', 'WAITING_MEMORY', 'WAITING_SRC_OPERAND', 'WRITE_FAIL', 'WriteBackStage', 'ZF', 'stageStatus', 'temporaryValues', 'typeofInstruction']
+__all__: list[str] = ['ADC', 'ADD', 'AF', 'ALU', 'AddressInfo', 'AddressingMode', 'Bus', 'CF', 'CMP', 'CPU', 'CU', 'CacheDataLogEntry', 'CacheLevel', 'CacheLevelType', 'CacheLine', 'CacheManager', 'CacheReplacementPolicy', 'CacheRequest', 'CacheSet', 'CacheStorage', 'CacheWritePolicy', 'Clock', 'ComponentType', 'DEC', 'DecodeOperandFetchBuffer', 'DecodeStage', 'DummyRegister', 'EMPTY', 'EmptyOperand', 'ErrorType', 'Error_Event_Info', 'EventLog', 'EventType', 'ExecuteMemoryBuffer', 'ExecuteStage', 'FD', 'FLUSHED', 'FetchDecodeBuffer', 'FetchStage', 'FlagReg', 'Flagbit', 'I', 'IMMEDIATE_TO_ACCUMULATOR', 'IMMEDIATE_TO_MEMORY', 'IMMEDIATE_TO_REGISTER', 'INC', 'ImmediateOperand', 'Instruction', 'InstructionCore', 'InstructionDataTransferMode', 'InstructionFlags', 'InstructionInfo', 'LogEntry', 'M', 'MEMORY_DONE', 'MEMORY_TO_MEMORY', 'MEMORY_TO_REGISTER', 'MI', 'MOV', 'MR', 'MemOperand', 'Memory', 'MemoryDataLogEntry', 'MemoryScheduler', 'MemoryStage', 'MemoryWriteBackBuffer', 'NEG', 'OF', 'OI', 'Operand', 'OperandDataLogEntry', 'OperandFetchExecuteBuffer', 'OperandFetchStage', 'OperandType', 'PF', 'PendingRequest', 'Pipeline', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R8', 'R9', 'RAX', 'RBP', 'RBX', 'RCX', 'RDI', 'RDX', 'READY', 'REGISTER_TO_MEMORY', 'REGISTER_TO_REGISTER', 'RIP', 'RM', 'RSI', 'RSP', 'R_M', 'Reg', 'RegOperand', 'Register', 'RegisterFile', 'RequestState', 'RequestType', 'Result', 'SBB', 'SF', 'SIB', 'STALLED', 'SUB', 'Stage', 'TD', 'TypeofData', 'WAITING_DEST_OPERAND', 'WAITING_MEMORY', 'WAITING_SRC_OPERAND', 'WriteBackStage', 'ZF', 'stageStatus', 'temporaryValues', 'typeofInstruction']
 class R_M:
     def __init__(self) -> None:
         ...
@@ -438,6 +438,8 @@ class ErrorType:
     
       OUT_OF_BOUNDS
     
+      LINE_NOT_FOUND
+    
       WRITE_FAIL
     
       READ_FAIL
@@ -448,6 +450,7 @@ class ErrorType:
     """
     INVALID_ADDRESS: typing.ClassVar[ErrorType]
     INVALID_SIZE: typing.ClassVar[ErrorType]
+    LINE_NOT_FOUND: typing.ClassVar[ErrorType]
     NONE: typing.ClassVar[ErrorType]
     OUT_OF_BOUNDS: typing.ClassVar[ErrorType]
     READ_FAIL: typing.ClassVar[ErrorType]
@@ -503,6 +506,14 @@ class EventType:
     
       ERROR
     
+      CACHE_READ
+    
+      CACHE_WRITE
+    
+      CACHE_EVICT
+    
+      CACHE_FILL
+    
       CACHE_READ_ERROR
     
       CACHE_WRITE_ERROR
@@ -510,13 +521,23 @@ class EventType:
       RAM_READ_ERROR
     
       RAM_WRITE_ERROR
+    
+      OPERAND_SET_VALUE
+    
+      OPERAND_GET_VALUE
     """
+    CACHE_EVICT: typing.ClassVar[EventType]
+    CACHE_FILL: typing.ClassVar[EventType]
     CACHE_HIT: typing.ClassVar[EventType]
     CACHE_MISS: typing.ClassVar[EventType]
+    CACHE_READ: typing.ClassVar[EventType]
     CACHE_READ_ERROR: typing.ClassVar[EventType]
+    CACHE_WRITE: typing.ClassVar[EventType]
     CACHE_WRITE_ERROR: typing.ClassVar[EventType]
     ERROR: typing.ClassVar[EventType]
     NONE: typing.ClassVar[EventType]
+    OPERAND_GET_VALUE: typing.ClassVar[EventType]
+    OPERAND_SET_VALUE: typing.ClassVar[EventType]
     RAM_ACCESS: typing.ClassVar[EventType]
     RAM_READ_ERROR: typing.ClassVar[EventType]
     RAM_WRITE_ERROR: typing.ClassVar[EventType]
@@ -789,6 +810,15 @@ class CacheLine:
         ...
     @property
     def valid(self) -> bool:
+        ...
+class CacheSet:
+    def __init__(self) -> None:
+        ...
+    @property
+    def lines(self) -> list[CacheLine]:
+        ...
+    @property
+    def setIndex(self) -> int:
         ...
 class RequestState:
     """
@@ -1168,10 +1198,21 @@ class PendingRequest:
     @property
     def requestState(self) -> RequestState:
         ...
+class CacheStorage:
+    def getSet(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> CacheSet:
+        ...
+    def getSets(self) -> list[CacheSet]:
+        ...
 class CacheLevel:
+    def getAssociativity(self) -> int:
+        ...
+    def getNumSets(self) -> int:
+        ...
     def getPendingRequests(self) -> list[PendingRequest]:
         ...
     def getReplacementPolicyType(self) -> CacheReplacementPolicy:
+        ...
+    def getStorage(self) -> CacheStorage:
         ...
     def getWritePolicyType(self) -> CacheWritePolicy:
         ...
@@ -1185,11 +1226,11 @@ class MemoryScheduler:
 class CacheManager:
     def flushAllCaches(self) -> None:
         ...
-    def getL1Cache(self) -> CacheLevel:
-        ...
     def getL1DCache(self) -> CacheLevel:
         ...
     def getL1DRequestQueue(self) -> list[PendingRequest]:
+        ...
+    def getL1ICache(self) -> CacheLevel:
         ...
     def getL1RequestQueue(self) -> list[PendingRequest]:
         ...
@@ -1537,6 +1578,12 @@ class OperandDataLogEntry:
     def logEntry(self) -> LogEntry:
         ...
     @property
+    def operandRegister(self) -> Register:
+        ...
+    @property
+    def operandType(self) -> OperandType:
+        ...
+    @property
     def operandValue(self) -> int:
         ...
 class EventLog:
@@ -1605,31 +1652,18 @@ class Bus:
 ADC: typeofInstruction
 ADD: typeofInstruction
 AF: Flagbit
-ALU_enum: ComponentType
-CACHE: ComponentType
-CACHE_HIT: EventType
-CACHE_L1: ComponentType
-CACHE_L2: ComponentType
-CACHE_L3: ComponentType
-CACHE_MISS: EventType
-CACHE_READ_ERROR: EventType
-CACHE_WRITE_ERROR: EventType
 CF: Flagbit
 CMP: typeofInstruction
 DEC: typeofInstruction
 DummyRegister: Register
 EMPTY: stageStatus
-ERROR: EventType
 FD: AddressingMode
 FLUSHED: stageStatus
-FPU: ComponentType
 I: AddressingMode
 IMMEDIATE_TO_ACCUMULATOR: InstructionDataTransferMode
 IMMEDIATE_TO_MEMORY: InstructionDataTransferMode
 IMMEDIATE_TO_REGISTER: InstructionDataTransferMode
 INC: typeofInstruction
-INVALID_ADDRESS: ErrorType
-INVALID_SIZE: ErrorType
 M: AddressingMode
 MEMORY_DONE: stageStatus
 MEMORY_TO_MEMORY: InstructionDataTransferMode
@@ -1638,11 +1672,8 @@ MI: AddressingMode
 MOV: typeofInstruction
 MR: AddressingMode
 NEG: typeofInstruction
-NONE: EventType
 OF: Flagbit
 OI: AddressingMode
-OPERAND: ComponentType
-OUT_OF_BOUNDS: ErrorType
 PF: Flagbit
 R10: Register
 R11: Register
@@ -1652,10 +1683,6 @@ R14: Register
 R15: Register
 R8: Register
 R9: Register
-RAM: ComponentType
-RAM_ACCESS: EventType
-RAM_READ_ERROR: EventType
-RAM_WRITE_ERROR: EventType
 RAX: Register
 RBP: Register
 RBX: Register
@@ -1663,7 +1690,6 @@ RCX: Register
 RDI: Register
 RDX: Register
 READY: stageStatus
-READ_FAIL: ErrorType
 REGISTER_TO_MEMORY: InstructionDataTransferMode
 REGISTER_TO_REGISTER: InstructionDataTransferMode
 RIP: Register
@@ -1675,9 +1701,7 @@ SF: Flagbit
 STALLED: stageStatus
 SUB: typeofInstruction
 TD: AddressingMode
-UNKNOWN: ErrorType
 WAITING_DEST_OPERAND: stageStatus
-WAITING_MEMORY: ErrorType
+WAITING_MEMORY: stageStatus
 WAITING_SRC_OPERAND: stageStatus
-WRITE_FAIL: ErrorType
 ZF: Flagbit

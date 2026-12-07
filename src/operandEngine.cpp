@@ -200,7 +200,7 @@ OperandResult OperandEngine::setRegisterValue(Operand* operand, uint64_t value)
     result.errorInfo.error = ErrorType::NONE;
 
     #ifdef GUI_ENABLED
-        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), valueMasked);
+        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), valueMasked, operand->getType(), regOperand->getRegName());
     #endif
 
     return {.status = OperandStatus::OK, .value = 0};
@@ -246,7 +246,7 @@ OperandResult OperandEngine::getRegisterValue(Instruction* instruction, Operand*
             break;
     }
     #ifdef GUI_ENABLED
-        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value);
+        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value, operand->getType(), regOperand->getRegName());
     #endif
 
     return {.status = OperandStatus::OK, .value = value};
@@ -264,7 +264,7 @@ OperandResult OperandEngine::setImmediateValue(Operand* operand, uint64_t value)
     result.success = true;
     result.errorInfo = {.source = ComponentType::OPERAND, .event = EventType::OPERAND_SET_VALUE, .error = ErrorType::NONE};
     #ifdef GUI_ENABLED
-        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value);
+        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value, operand->getType());
     #endif
 
     return {.status = OperandStatus::OK, .value = 0};
@@ -308,7 +308,7 @@ OperandResult OperandEngine::getImmediateValue(Instruction* instruction, Operand
     }
 
     #ifdef GUI_ENABLED
-        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), immOperand->getValue());
+        EventLog::getInstance().pushOperandDataLogEntry(std::move(result), immOperand->getValue(), operand->getType(), Register::DummyRegister);
     #endif
     return {.status = OperandStatus::OK, .value = immOperand->getValue()};
 }
@@ -398,7 +398,7 @@ OperandResult OperandEngine::getMemoryValue(Instruction* instruction, Operand* o
         result.success = true;
         result.errorInfo = {.source = ComponentType::OPERAND, .event = EventType::OPERAND_GET_VALUE, .error = ErrorType::NONE};
         #ifdef GUI_ENABLED
-            EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value);
+            EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value, operand->getType(), Register::DummyRegister);
         #endif
         switch (whichoperand)
         {
@@ -503,7 +503,7 @@ OperandResult OperandEngine::setMemoryValue(Instruction* instruction, Operand* o
         result.success = true;
         result.errorInfo = {.source = ComponentType::OPERAND, .event = EventType::OPERAND_SET_VALUE, .error = ErrorType::NONE};
         #ifdef GUI_ENABLED
-            EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value);
+            EventLog::getInstance().pushOperandDataLogEntry(std::move(result), value, operand->getType());
         #endif
 
         return {.status = OperandStatus::OK, .value = 0};

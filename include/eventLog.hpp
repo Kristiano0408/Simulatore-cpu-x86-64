@@ -35,6 +35,8 @@ struct MemoryDataLogEntry {
 struct OperandDataLogEntry {
     LogEntry logEntry; // Log entry containing the result and timestamp
     uint64_t operandValue; // Value of the operand
+    OperandType operandType; // Type of the operand (register, immediate, memory)
+    Register operandRegister; // Register associated with the operand
 };
 
 
@@ -73,7 +75,7 @@ class EventLog
 
         void pushCacheDataLogEntry(Result&& result, LineData* line1, LineData* line2, AddressInfo addressInfo1, AddressInfo addressInfo2);
         void pushMemoryDataLogEntry(Result&& result, LineData* lineData, uint64_t addressLine);
-        void pushOperandDataLogEntry(Result&& result, uint64_t operandValue);
+        void pushOperandDataLogEntry(Result&& result, uint64_t operandValue, OperandType operandType = OperandType::NONE, Register operandRegister = Register::DummyRegister);
         void pushGeneralLogEntry(Result&& result);
         
         size_t getCacheDataLogSize() const { return logs.cacheDataLogs.size(); }

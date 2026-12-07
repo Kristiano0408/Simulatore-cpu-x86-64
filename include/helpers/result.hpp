@@ -27,7 +27,8 @@ enum class ErrorType : uint8_t
     READ_FAIL,
     UNKNOWN,
     STACK_OVERFLOW,
-    WAITING_MEMORY
+    WAITING_MEMORY,
+    LINE_NOT_FOUND,
 };
 
 enum class EventType : uint8_t

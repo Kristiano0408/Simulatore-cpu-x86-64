@@ -179,12 +179,20 @@ void PipelineScheduler::processFetchStage(CPU& cpu)
     #ifdef GUI_ENABLED
     else if(fetchStage.getStatus() == StageStatus::WAITING_GUI_EXECUTION)
     {
+        if(fetchDecodeBuffer.valid == true)
+        {
+            fetchStage.setStalledGUI(true); // Set the stalled flag
+        }
+        else
+        {
+            fetchDecodeBuffer.instructionInfo = fetchStage.getCurrentInstructionInfo();
             fetchDecodeBuffer.valid = true;
-            fetchDecodeBuffer.stalled = false;
+            //fetchDecodeBuffer.stalled = false;
             fetchDecodeBuffer.flushed = false;
             fetchStage.setCurrentInstructionInfo(InstructionInfo()); //reset the instructionInfo of fetch stage
             fetchStage.setStatus(StageStatus::READY); // Set the status to ready for the next instruction
             fetchStage.setStalledGUI(false); // Set the stalled flag
+        }
     }
     else 
     {
@@ -260,14 +268,23 @@ void PipelineScheduler::processDecodeStage(CPU& cpu)
     }
     else if(decodeStage.getStatus() == StageStatus::WAITING_GUI_EXECUTION)
     {
+        if(decodeOperandFetchBuffer.valid == true)
+        {
+            decodeStage.setStalledGUI(true); // Set the stalled flag
+        }
+        else
+        {
+       
             DEBUG_LOG(debugLog("Decode stage is waiting for GUI execution to complete."));
             decodeOperandFetchBuffer.decodedInstruction = decodeStage.getDecodedInstruction();
             decodeOperandFetchBuffer.valid = true;
-            decodeOperandFetchBuffer.stalled = false;
+            //decodeOperandFetchBuffer.stalled = false;
             decodeOperandFetchBuffer.flushed = false;
             decodeStage.setStalledGUI(false); // Set the stalled flag
             decodeStage.setInstructionToDecode(InstructionInfo{}); //reset the instruction of write back stage
             decodeStage.setStatus(StageStatus::READY); // Set the status to ready for the next instruction
+
+        }
     }
     #endif
     else
@@ -343,14 +360,21 @@ void PipelineScheduler::processOperandFetchStage()
     }
     else if(operandFetchStage.getStatus() == StageStatus::WAITING_GUI_EXECUTION)
     {
+        if(operandFetchExecuteBuffer.valid == true)
+        {
+            operandFetchStage.setStalledGUI(true); // Set the stalled flag
+        }
+        else
+        {
             DEBUG_LOG(debugLog("Operand Fetch stage is waiting for GUI execution to complete."));
             operandFetchExecuteBuffer.instructionWithOperands = operandFetchStage.getInstructionWithFetchedOperands();
             operandFetchExecuteBuffer.valid = true;
-            operandFetchExecuteBuffer.stalled = false;
+            //operandFetchExecuteBuffer.stalled = false;
             operandFetchExecuteBuffer.flushed = false;
             operandFetchStage.setInstructionWithFetchedOperands(nullptr); //reset the instruction of write back stage
             operandFetchStage.setStatus(StageStatus::READY); // Set the status to ready for the next instruction
             operandFetchStage.setStalledGUI(false); // Set the stalled flag
+        }
     }
     #endif
     else 
@@ -425,13 +449,20 @@ void PipelineScheduler::processExecuteStage()
     }
     else if(executeStage.getStatus() == StageStatus::WAITING_GUI_EXECUTION)
     {
+        if(executeMemoryBuffer.valid == true)
+        {
+            executeStage.setStalledGUI(true); // Set the stalled flag
+        }
+        else
+        {
             DEBUG_LOG(debugLog("Execute stage is waiting for GUI execution to complete."));
             executeMemoryBuffer.executedInstruction = executeStage.getInstructionToExecute();
             executeMemoryBuffer.valid = true;
-            executeMemoryBuffer.stalled = false;
+            //executeMemoryBuffer.stalled = false;
             executeMemoryBuffer.flushed = false;
             executeStage.setStalledGUI(false); // Set the stalled flag
             executeStage.setStatus(StageStatus::READY); // Set the status to waiting for GUI buffer update
+        }
     }
     #endif
     else if (executeStage.getStatus() == StageStatus::WAITING_MEMORY)
@@ -519,13 +550,20 @@ void PipelineScheduler::processMemoryStage()
     }
     else if(memoryStage.getStatus() == StageStatus::WAITING_GUI_EXECUTION)
     {
+        if(memoryWriteBackBuffer.valid == true)
+        {
+            memoryStage.setStalledGUI(true); // Set the stalled flag
+        }
+        else
+        {
             DEBUG_LOG(debugLog("Memory stage is waiting for GUI execution to complete."));
             memoryWriteBackBuffer.memoryAccessedInstruction = memoryStage.getInstructionToMemory();
             memoryWriteBackBuffer.valid = true;
-            memoryWriteBackBuffer.stalled = false;
+            //memoryWriteBackBuffer.stalled = false;
             memoryWriteBackBuffer.flushed = false;
             memoryStage.setStalledGUI(false); // Set the stalled flag
             memoryStage.setStatus(StageStatus::READY); // Keep instruction for next cycle
+        }
 
     }
     #endif
