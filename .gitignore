@@ -4,6 +4,7 @@
 /.VSCodeCounter
 /pybind11
 /venv
+/.venv  
 .clang-format
 .clang-tidy
 out.*

@@ -12,6 +12,7 @@
 #include "../include/alu.hpp"
 #include "../include/registerFile.hpp"
 #include "../include/eventLog.hpp"
+#include "../include/stats.hpp"
 
 
 namespace py = pybind11;
@@ -26,6 +27,7 @@ void bind_operands(py::module &m);
 void bind_helpers(py::module &m);
 void bind_result_info(py::module &m);
 void bind_eventLog(py::module &m);
+void bind_stats(py::module &m);
 
 
 
@@ -43,7 +45,7 @@ PYBIND11_MODULE(simulator, m) {
     bind_instruction(m);
     bind_operands(m);
     bind_eventLog(m);
-    
+    bind_stats(m);
 
     // ------------------------------
     // ALU
@@ -73,7 +75,7 @@ PYBIND11_MODULE(simulator, m) {
         .def("setDataPartial", &Memory::setDataPartial)
         .def("clear", &Memory::clear)
         .def("readByte", &Memory::readTest);
-       
+
     
 
     // ------------------------------

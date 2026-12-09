@@ -54,10 +54,6 @@ struct LogStorage {
 
 class EventLog
 {
-    private:
-        static EventLog* instance;
-
-
     public:
         static EventLog& getInstance();
         

@@ -1,6 +1,7 @@
 #include "cache/cacheManager.hpp"
 #include "bus.hpp"
 #include "cache/cacheStorage.hpp"
+#include "stats.hpp"
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7
 
 CacheManager::CacheManager(Bus& busReference, uint64_t l1Size, uint64_t l2Size, uint64_t l3Size, uint8_t l1Assoc, uint8_t l2Assoc, uint8_t l3Assoc, uint8_t l1Latency,
@@ -11,6 +12,7 @@ CacheManager::CacheManager(Bus& busReference, uint64_t l1Size, uint64_t l2Size, 
       L1DCache(l1Size, l1Assoc, l1Latency, l1FillLatency, busReference, nullptr, nullptr, nullptr, CacheLevelType::L1D, {nullptr, nullptr}, {nullptr, nullptr}),
       memoryScheduler(busReference, memoryLatency), bus(busReference)
 {
+    Stats& stats = Stats::getInstance();
     DEBUG_LOG(debugLog("inizializzazione cache manager"));
     L3Cache.setParentLevel1(&L2Cache);
 

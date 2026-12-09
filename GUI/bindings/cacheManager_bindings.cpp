@@ -111,7 +111,8 @@ void bind_cacheManager(py::module &m) {
         .def("setWritePolicy", &CacheLevel::setWritePolicy)
         .def("getAssociativity", &CacheLevel::getAssociativity)
         .def("getNumSets", &CacheLevel::getNumSets)
-        .def("getStorage", &CacheLevel::getStorage, py::return_value_policy::reference_internal);
+        .def("getStorage", &CacheLevel::getStorage, py::return_value_policy::reference_internal)
+        .def("getCacheLevelType", &CacheLevel::getCacheLevelType, py::return_value_policy::reference_internal);
 
 
     py::class_<MemoryScheduler>(m, "MemoryScheduler")

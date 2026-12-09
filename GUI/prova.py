@@ -6,6 +6,7 @@ from fileManager import FileManager
 from logsWindow import LogsWindow
 from cacheView import CacheView
 from signals import Signals
+from stats import CacheStats, CacheLevelStatsData
 from PySide6.QtWidgets import QApplication,QMainWindow,QWidget, QFileDialog, QMessageBox
 from PySide6.QtGui import QShortcut, QKeySequence, QAction
 import PySide6.QtCore as QtCore
@@ -47,6 +48,7 @@ class SimulatorGUI(QMainWindow):
 
         self.setMenuBar(MenuBar(self))
         self.menuBar().open_file_action.triggered.connect(self.open_program)
+        self.menuBar().save_stats_to_json_action.triggered.connect(self.saveStatsToCSV)
         self.menuBar().run_steps_action.triggered.connect(self.run_steps)
         self.menuBar().run_all_action.triggered.connect(self.run_all)
         self.menuBar().showlogs_action.triggered.connect(self.show_logs_window)
@@ -66,12 +68,7 @@ class SimulatorGUI(QMainWindow):
         self.addDockWidget(DockArea.RightDockWidgetArea, self.cache_dock)
         self.addDockWidget(DockArea.BottomDockWidgetArea, self.pipeline_dock)
 
-        l1Cache = self.cache.getL1DCache()
-        replacement_policy = l1Cache.getReplacementPolicyType()
-        print(f"L1 Cache Replacement Policy: {replacement_policy}")
-        l1Cache.setReplacementPolicy(simulator.CacheReplacementPolicy.RANDOM)
-        print(f"L1 Cache Replacement Policy after change: {l1Cache.getReplacementPolicyType()}")
-
+        
         
 
         """self.memory.setDataPartial([
@@ -87,18 +84,42 @@ class SimulatorGUI(QMainWindow):
             0x41, 0xB8, 0x78, 0x56, 0x34, 0x12, 0x00, 0x00, 0x00, 0x00,
         ], 0)"""
 
+    def saveStatsToCSV(self):
+        if not self.program_loaded():
+            return
+        if not self.finished:
+            print_dialog = QMessageBox(self)
+            print_dialog.warning(self, "Program Not Finished", "Program Not finished. Please run the program to completion before saving stats.")
+            return
+        L1Dcache = self.cache.getL1DCache()
+        L1Icache = self.cache.getL1ICache()
+        L2cache = self.cache.getL2Cache()
+        L3cache = self.cache.getL3Cache()
+        cache_stats = CacheStats(
+            global_stats=simulator.Stats.getInstance().getGlobalCacheStats(),
+            l1d_info=self.buildCacheLevelStatsData(L1Dcache),
+            l1i_info= self.buildCacheLevelStatsData(L1Icache),
+            l2_info= self.buildCacheLevelStatsData(L2cache),
+            l3_info= self.buildCacheLevelStatsData(L3cache)
+        )
+        self.file_manager.saveStatsToCSV(cache_stats)
         
+    def buildCacheLevelStatsData(self,cache_level):
+        return CacheLevelStatsData(
+            level_type=cache_level.getCacheLevelType(),
+            n_sets=cache_level.getNumSets(),
+            associativity=cache_level.getAssociativity(),
+            replacement_policy=cache_level.getReplacementPolicyType(),
+            write_policy=cache_level.getWritePolicyType()
+        )
 
     def drain_logs(self):
-
-        """Drain all EventLog queues to prevent overflow."""
         event_log = simulator.EventLog.getInstance()
         self.logs_window.load_logs(event_log)
         
 
     def program_loaded(self): #possibile uso di file_manager.file_name per verificare se un programma è stato caricato
         if self.file_manager.file_name is None:
-            print("Program Not loaded. Please load a program before executing steps.")
             print_dialog = QMessageBox(self)
             print_dialog.warning(self, "Program Not Loaded", "Program Not loaded. Please load a program before executing steps.")
             return False
@@ -181,6 +202,7 @@ class SimulatorGUI(QMainWindow):
             self.pipeline_dock.update_pipeline_view()
             self.memory_dock.update_memory_view()  # Aggiorna la vista della memoria dopo lo step della CPU
         
+        self.finished = True
         self.cache.flushAllCaches()  # Flush all caches when the program finishes
         self.cache_dock.update_cache_view()  # Update the cache view after flushing
         self.memory_dock.update_memory_view()  # Update the memory view after flushing
