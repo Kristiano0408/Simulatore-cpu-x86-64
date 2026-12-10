@@ -1,4 +1,5 @@
 #include "cache/cacheLevel.hpp"
+#include "stats.hpp"
 #include "bus.hpp"
 #include "eventLog.hpp"
 
@@ -265,6 +266,7 @@ void CacheLevel::onHit(const AddressInfo& addressInfo, CacheRequest& request)
         if (request.type == RequestType::WRITE_THROUGH || request.type == RequestType::WRITE_BACK)
         {
             writeSingleLine(addressInfo, request);
+
             return;
         }
 

@@ -18,5 +18,5 @@ nozioni.txt
 /GUI/__pycache__
 **/build*/
 **/*.md
-
+*.csv
 .mcp.json

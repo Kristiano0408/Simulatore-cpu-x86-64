@@ -40,7 +40,7 @@ class SimulatorGUI(QMainWindow):
         self.cycle = 0
         self.finished = False
         
-        self.file_manager = FileManager()
+        self.file_manager = FileManager(self)
         self.logs_window = LogsWindow(self)
         self.log_window_opened = False
         self.cache_view = CacheView(self)
@@ -167,6 +167,7 @@ class SimulatorGUI(QMainWindow):
             selected_files = file_dialog.selectedFiles()
             if selected_files:
                 program_path = selected_files[0]
+                print(f"Selected program file: {program_path}")
                 type = "bin" if program_path.endswith(".bin") else "txt"
                 program_bytes = self.file_manager.load_program(program_path, type)
                 if program_bytes is not None:

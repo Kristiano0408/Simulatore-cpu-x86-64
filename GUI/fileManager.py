@@ -1,18 +1,20 @@
 import csv
+import os
 import pandas as pd
 from stats import CacheStats
 from simulator import CacheLevelStats
-from dataclasses import asdict
+from PySide6.QtWidgets import QMessageBox
 
 class FileManager:
-    def __init__(self):
+    def __init__(self, main_window=None):
+        self.main_window = main_window
         self.file_name = None
         self.file_path = None
         self.json_path = None
-        self.stats_inside: list = None
+        self.stats_inside: list = []
 
     def load_program(self, program_path, type="bin"):
-        self.file_path = program_path
+        self.file_path = "/".join(program_path.split("/")[0:-1])  # Extract the file name without extension from the path
         self.file_name = program_path.split("/")[-1].split(".")[0] # Extract the file name from the path
         print(f"program_name: {self.file_name}")
         with open(program_path, "r") as file:
@@ -28,18 +30,26 @@ class FileManager:
             
     def saveStatsToCSV(self, cache_stats: CacheStats):
         if self.file_path is None:
-            print("No program loaded. Cannot save stats.")
+            print_dialog = QMessageBox(self.main_window)
+            print_dialog.warning(self.main_window, "Program Not Loaded", "Program Not loaded. Please load a program before executing steps.")
             return
-        
-        self.csv_path = self.file_name + "_cache_stats.csv"
-        print(f"Saving cache stats to {self.csv_path}...")
-        df = pd.DataFrame([self.convertToDict(cache_stats)])
-        df.to_csv(self.csv_path,mode="a", header=True, index=False)
-        
+        self.csv_path = self.file_path + "/" + self.file_name + "_cache_stats.csv"
+        cache_stats_dict = self.convertToDict(cache_stats)
 
+        empty_df: bool = not os.path.exists(self.csv_path)
 
-        
-            
+        existing_df = pd.read_csv(self.csv_path) if not empty_df else pd.DataFrame()
+
+        if empty_df or not cache_stats_dict["Configuration"] in existing_df["Configuration"].values:
+            print("Configuration does not exist in the stats. Saving new configuration.")
+            self.stats_inside.append(cache_stats_dict["Configuration"])
+            df = pd.DataFrame([cache_stats_dict])
+            df.to_csv(self.csv_path, mode="a", header=not os.path.exists(self.csv_path), index=False)
+        elif cache_stats_dict["Configuration"] in existing_df["Configuration"].values:
+            print_dialog = QMessageBox(self.main_window)
+            print_dialog.warning(self.main_window, "Same Configuration Exists", "The same configuration already exists in the stats. Stats will not be saved.")
+            return
+ 
     def convertToDict(self, cache_stats: CacheStats):
         
         dict = {"Configuration": ";".join([cache_stats.l1d_info.__str__(), cache_stats.l1i_info.__str__(), cache_stats.l2_info.__str__(), cache_stats.l3_info.__str__()])}

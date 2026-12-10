@@ -2,8 +2,9 @@
 #include "bus.hpp"
 #include "cpu.hpp"
 #include "eventLog.hpp"
-#include <algorithm>
+#include "stats.hpp"
 #include <cmath>
+
 // ricordarsi di convertire indirizzi dec per accedere al vettore e in binario per utilizzare l'indirizzo
 
 // ricordasri controllo offset e size per evitare buffer overflow
@@ -88,6 +89,7 @@ void Memory::writeTest(uint64_t addressLine, uint8_t value)
 
 LineData Memory::read(uint64_t addressLine)
 {
+
     LineData lineData{};
     #ifdef GUI_ENABLED
     Result result{};
@@ -96,16 +98,22 @@ LineData Memory::read(uint64_t addressLine)
     if (addressLine + sizeof(LineData) > size) // check if the address is out of bounds
     {
         #ifdef GUI_ENABLED
+        Stats::getInstance().getGlobalCacheStats().ramAccessesRead++;
         pushResultFailure(addressLine) return lineData;
+        
         #else
         return lineData;
         #endif
     }
     std::memcpy(lineData.data(), &data[addressLine], sizeof(LineData));
 
+  
+
     #ifdef GUI_ENABLED
     pushResultSuccess(lineData, addressLine)
+    Stats::getInstance().getGlobalCacheStats().ramAccessesRead++;
     #endif
+    
 
         return lineData;
 }
@@ -118,7 +126,9 @@ void Memory::write(uint64_t addressLine, LineData line)
     if (addressLine + sizeof(LineData) > size) // check if the address is out of bounds
     {
         #ifdef GUI_ENABLED
-        pushResultFailure(addressLine) return;
+        pushResultFailure(addressLine);
+        Stats::getInstance().getGlobalCacheStats().ramAccessesWrite++;
+        return;
         #else
         return;
         #endif
@@ -128,5 +138,6 @@ void Memory::write(uint64_t addressLine, LineData line)
 
     #ifdef GUI_ENABLED
     pushResultSuccess(line, addressLine)
+    Stats::getInstance().getGlobalCacheStats().ramAccessesWrite++;
     #endif
 }

@@ -29,6 +29,21 @@ struct GlobalCacheStats {
     uint64_t totalMisses{}; // Total number of misses across all cache levels
     uint64_t ramAccessesRead{}; // Total number of read accesses to RAM
     uint64_t ramAccessesWrite{}; // Total number of write accesses to RAM
+
+    CacheLevelStats& getCacheLevelStats(CacheLevelType type) {
+        switch (type) {
+            case CacheLevelType::L1D:
+                return L1D;
+            case CacheLevelType::L1I:
+                return L1I;
+            case CacheLevelType::L2:
+                return L2;
+            case CacheLevelType::L3:
+                return L3;
+            default:
+                throw std::invalid_argument("Invalid cache level type");
+        }
+    }
 };
 
 class Stats
@@ -36,6 +51,7 @@ class Stats
     public:
         static Stats& getInstance();
         GlobalCacheStats& getGlobalCacheStats();
+
         
 
     private:
