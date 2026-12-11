@@ -70,7 +70,7 @@ private:
                                                                                    // level or memory based on the write policy
     // void fillLine(const AddressInfo& addressInfo, CacheRequest& request); // Function to fill a cache line with data
     // from the next level or memory based on the cache request and address information
-
+    CacheLevel* getTargetLevelForWriteAllocate(CacheLevelType writeAllocateTarget); // Function to get the target cache level for write allocate requests based on the request's writeAllocateTarget
 public:
     CacheLevel(uint64_t size, uint8_t associativityValue, uint8_t latency, uint8_t fillLatency, Bus& busRef, CacheLevel* nextLevelPtr = nullptr, CacheLevel* parentLevel1Ptr = nullptr,
                CacheLevel* parentLevel2Ptr = nullptr, CacheLevelType cacheType = CacheLevelType::NONE, std::array<CacheLevel*, 2> L1Icourse = {nullptr, nullptr},
@@ -106,11 +106,15 @@ public:
                          const AddressInfo& addressInfo2); // Function to fill a cache line in parents with L1I data for cross lines
     void fillToL1Ddouble(CacheLine* line1, CacheLine* line2, const AddressInfo& addressInfo1,
                          const AddressInfo& addressInfo2); // Function to fill a cache line in parents with L1D data for cross lines
+    void fillUpUntilFirstMissForAllocate(CacheRequest& request, CacheLine* line, const AddressInfo& addressInfo); // Function to fill cache lines in all parent levels until the first miss is encountered for write allocate requests
+    void fillUpUntilFirstMissForAllocateDouble(CacheRequest& request, CacheLine* line1, CacheLine* line2, const AddressInfo& addressInfo1,
+                                              const AddressInfo& addressInfo2); // Function to fill cache lines in all parent levels until the first miss is encountered for write allocate requests that span across two cache lines
     // getters and setters for the cache size and associativity
     uint64_t getCacheSize() const { return cacheSize; }
     uint8_t getAssociativity() const { return associativity; }
     uint32_t getNumSets() const { return numSets; }
     CacheLevelType getCacheLevelType() const { return type; }
+
 
     void setLatency(uint8_t latency) { latencyCycles = latency; }
     uint8_t getLatency() const { return latencyCycles; }

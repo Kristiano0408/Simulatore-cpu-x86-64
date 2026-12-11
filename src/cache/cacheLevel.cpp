@@ -248,13 +248,10 @@ void CacheLevel::onHit(const AddressInfo& addressInfo, CacheRequest& request)
     if (type != CacheLevelType::L1I && type != CacheLevelType::L1D)
     {
         
-
-        if (!writePolicy->writeAllocateOnMiss() && request.type == RequestType::WRITE)
+        if (request.type == RequestType::WRITE_THROUGH || request.type == RequestType::WRITE_BACK || request.type == RequestType::WRITE || request.type == RequestType::WRITE_AFTER_ALLOCATE_MISS)
         {
-            writeSingleLine(
-                addressInfo,
-                request); // Call the writeCrossLines function to handle cache write operations that span across two cache lines based on the address information and cache request
-            if (int8_t lineIndex = storage.findLineIndex(addressInfo.setIndex, addressInfo.tag);
+            writeSingleLine(addressInfo, request);
+             if (int8_t lineIndex = storage.findLineIndex(addressInfo.setIndex, addressInfo.tag);
                 lineIndex >= 0) // If a matching cache line is found based on the set index and tag from the address information
             {
                 replacementPolicy->updateOnAccess(storage.getSet(addressInfo.setIndex),
@@ -262,13 +259,7 @@ void CacheLevel::onHit(const AddressInfo& addressInfo, CacheRequest& request)
             }
             return;
         }
-
-        if (request.type == RequestType::WRITE_THROUGH || request.type == RequestType::WRITE_BACK)
-        {
-            writeSingleLine(addressInfo, request);
-
-            return;
-        }
+        
 
         int8_t lineIndex = storage.findLineIndex(addressInfo.setIndex, addressInfo.tag);
         if (lineIndex < 0)
@@ -277,6 +268,19 @@ void CacheLevel::onHit(const AddressInfo& addressInfo, CacheRequest& request)
         }
         replacementPolicy->updateOnAccess(storage.getSet(addressInfo.setIndex), (uint8_t)lineIndex);
         CacheLine* line = storage.findLine(addressInfo.setIndex, addressInfo.tag);
+
+        if(request.type == RequestType::READ_FOR_ALLOCATE)
+        {
+           
+            fillUpUntilFirstMissForAllocate(request, line, addressInfo); // Call the fillUpUntilFirstMissForAllocate function to fill cache lines in all parent levels until the first miss is encountered for write allocate requests
+            CacheLevel* targetLevel = getTargetLevelForWriteAllocate(request.writeAllocateTarget); // Get the target cache level for write allocate requests based on the request's writeAllocateTarget
+
+            PendingRequest originalPendingRequest = PendingRequest();
+            originalPendingRequest.request = request;
+            originalPendingRequest.request.type = RequestType::WRITE_AFTER_ALLOCATE_MISS; // Update the request type to indicate that it is a write after allocate miss
+            targetLevel->schedulePendingRequest(std::move(originalPendingRequest)); // Schedule the fill request for the first cache line to be processed by the target cache level
+            return;
+        }
 
         request.typeofL1 == CacheLevelType::L1I ? fillToL1I(line, addressInfo) : fillToL1D(line, addressInfo);
 
@@ -318,6 +322,7 @@ void CacheLevel::onHit(const AddressInfo& addressInfo, CacheRequest& request)
 
         case RequestType::WRITE:
         case RequestType::WRITE_AFTER_FILL:
+        case RequestType::WRITE_AFTER_ALLOCATE_MISS:
             writeSingleLine(addressInfo, request); // Call the write function to handle cache write operations based on the address information and cache request
             if (int8_t lineIndex = storage.findLineIndex(addressInfo.setIndex, addressInfo.tag);
                 lineIndex >= 0) // If a matching cache line is found based on the set index and tag from the address information
@@ -336,7 +341,7 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
 {
     if (type != CacheLevelType::L1I && type != CacheLevelType::L1D)
     {
-        if (!writePolicy->writeAllocateOnMiss() && request.type == RequestType::WRITE)
+        if (request.type == RequestType::WRITE || request.type == RequestType::WRITE_BACK || request.type == RequestType::WRITE_THROUGH || request.type == RequestType::WRITE_AFTER_ALLOCATE_MISS)
         {
             writeCrossLines(
                 addressInfo1, addressInfo2,
@@ -355,6 +360,7 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
             }
             return;
         }
+       
 
         int8_t lineIndex1 = storage.findLineIndex(addressInfo1.setIndex, addressInfo1.tag);
         if (lineIndex1 < 0)
@@ -371,6 +377,20 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
         }
         replacementPolicy->updateOnAccess(storage.getSet(addressInfo2.setIndex), (uint8_t)lineIndex2);
         CacheLine* line2 = storage.findLine(addressInfo2.setIndex, addressInfo2.tag);
+
+        if(request.type == RequestType::READ_FOR_ALLOCATE)
+        {    
+            fillUpUntilFirstMissForAllocateDouble(request, line1, line2, addressInfo1, addressInfo2); // Call the fillUpUntilFirstMissForAllocateDouble function to fill cache lines in all parent levels until the first miss is encountered for write allocate requests that span across two cache lines
+
+            CacheLevel* targetLevel = getTargetLevelForWriteAllocate(request.writeAllocateTarget); // Get the target cache level for write allocate requests based on the request's writeAllocateTarget
+
+            PendingRequest originalPendingRequest = PendingRequest();
+            originalPendingRequest.request = request;
+            originalPendingRequest.request.type = RequestType::WRITE_AFTER_ALLOCATE_MISS; // Update the request type to indicate that it is a write after allocate miss
+            targetLevel->schedulePendingRequest(std::move(originalPendingRequest)); // Schedule the fill request for the first cache line to be processed by the target cache level
+            return;
+        }
+
 
         request.typeofL1 == CacheLevelType::L1I ? fillToL1Idouble(line1, line2, addressInfo1, addressInfo2) : fillToL1Ddouble(line1, line2, addressInfo1, addressInfo2);
 
@@ -446,15 +466,23 @@ void CacheLevel::onMiss(CacheRequest& request)
     DEBUG_LOG(debugLog("gestione miss"));
     if (type != CacheLevelType::L3) // If there is a next cache level (L2 or L3)
     {
+        if(request.type == RequestType::WRITE)
+        {
+            request.type = writePolicy->writeAllocateOnMiss() ? RequestType::READ_FOR_ALLOCATE : RequestType::WRITE;
+            request.writeAllocateTarget = (writePolicy->writeAllocateOnMiss() && request.writeAllocateTarget == CacheLevelType::NONE) ? type : request.writeAllocateTarget; // Set the target cache level for write allocate requests if the write policy allows it
+        }
         DEBUG_LOG(debugLog("invio a livello successivo"));
         nextLevel->scheduleRequest(std::move(request)); // Schedule the request to be processed by the next cache level
     }
     else
     {
         DEBUG_LOG(debugLog("invio ram"));
-        if (request.type == RequestType::WRITE)
-            request.type = RequestType::READ_MEMORY_FOR_WRITE_MISS;
+        if (request.type == RequestType::WRITE || request.type == RequestType::READ_FOR_ALLOCATE)
+        {
+            request.type = writePolicy->writeAllocateOnMiss() ? RequestType::READ_MEMORY_FOR_WRITE_MISS : RequestType::WRITE_NO_ALLOCATE_MEMORY; // Update the request type to READ_MEMORY_FOR_WRITE_MISS if the write policy allows write allocate on miss, otherwise set it to WRITE_NO_ALLOCATE_MEMORY
+            request.writeAllocateTarget = (writePolicy->writeAllocateOnMiss() && request.writeAllocateTarget == CacheLevelType::NONE) ? type : request.writeAllocateTarget; // Set the target cache level for write allocate requests if the write policy allows it
 
+        }
         bus.getCPU().getCacheManager().getMemoryScheduler().scheduleMemoryRequest(
             std::move(request)); // Schedule the request to be processed by the memory scheduler if there is no next cache level
     }
@@ -712,17 +740,27 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
     uint8_t lineIndex = replacementPolicy->selectLineToReplace(storage.getSet(adressInfoCurrentLevel.setIndex)); // Select the cache line to replace based on the replacement policy for the specified set index
     DEBUG_LOG(debugLog("linea trovata"));
     CacheLine& victim = set.lines[lineIndex];
+
+    auto offsetBits = (uint8_t)std::countr_zero(CACHE_LINE_SIZE); // Calculate the number of offset bits based on the cache line size using std::countr_zero to count trailing zeros
+    auto setIndexBits =(uint8_t)std::countr_zero(numSets); // Calculate the number of set index bits based on the number of sets in the cache using std::countr_zero to count trailing zeros
+    uint64_t victimAddress = (victim.tag << (offsetBits + setIndexBits)) | (adressInfoCurrentLevel.setIndex << offsetBits);
+
+    std::array<CacheLevel*, 2>& pathToInvalidate = (request.typeofL1 == CacheLevelType::L1D) ? L1Dpath : L1Ipath;
+        for (CacheLevel* parentLevel : pathToInvalidate)
+        {
+            if (parentLevel == nullptr)
+                continue;
+            AddressInfo parentAddressInfo = parentLevel->controller.decodeAddress(victimAddress);
+            CacheLine* parentLine = parentLevel->storage.findLine(parentAddressInfo.setIndex, parentAddressInfo.tag);
+            if (parentLine != nullptr)
+            {
+                parentLine->valid = false; // Invalidate the corresponding cache line in the parent level if it exists to maintain cache coherence and ensure that the data is not used after being evicted from the current level
+            }
+        }
     if (victim.valid && victim.dirty)
     {
 #ifdef GUI_ENABLED
         Result resultEviction{};
-#endif
-        auto offsetBits =
-            (uint8_t)std::countr_zero(CACHE_LINE_SIZE); // Calculate the number of offset bits based on the cache line size using std::countr_zero to count trailing zeros
-        auto setIndexBits =
-            (uint8_t)std::countr_zero(numSets); // Calculate the number of set index bits based on the number of sets in the cache using std::countr_zero to count trailing zeros
-        uint64_t victimAddress = (victim.tag << (offsetBits + setIndexBits)) | (adressInfoCurrentLevel.setIndex << offsetBits);
-#ifdef GUI_ENABLED
         resultEviction.success = true;
         resultEviction.errorInfo.source = getComponentTypeFromCacheLevelType(type);
         resultEviction.errorInfo.event = EventType::CACHE_EVICT;
@@ -733,15 +771,7 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
 #endif
         onEviction(controller.decodeAddress(victimAddress), victim);
        
-        std::array<CacheLevel*, 2>& pathToInvalidate = (type == CacheLevelType::L1D) ? L1Dpath : L1Ipath;
-        for (CacheLevel* parentLevel : pathToInvalidate)
-        {
-            if (parentLevel == nullptr)
-                continue;
-            AddressInfo parentAddressInfo = parentLevel->controller.decodeAddress(victimAddress);
-            CacheLine* parentLine = parentLevel->storage.findLine(parentAddressInfo.setIndex, parentAddressInfo.tag);
-            parentLine->valid = false; // Invalidate the corresponding cache line in the parent level if it exists to maintain cache coherence and ensure that the data is not used after being evicted from the current level
-        }
+       
         
     }
 
@@ -842,6 +872,139 @@ void CacheLevel::onEviction(const AddressInfo& addressInfo, const CacheLine& lin
         bus.getCPU().getCacheManager().getMemoryScheduler().schedulePendingRequest(std::move(pendingRequest));
     }
        
+}
+
+
+void CacheLevel::fillUpUntilFirstMissForAllocate(CacheRequest& request, CacheLine* line,const AddressInfo& addressInfo)
+{
+    CacheLevelType targetLevel = request.writeAllocateTarget; // Get the target cache level for write allocate requests based on the request's writeAllocateTarget field
+    if(targetLevel == CacheLevelType::NONE) // If the target cache level is NONE, it means that the write allocate request should be handled by the current cache level
+    {
+        return; // Return without filling any parent levels since the current cache level will handle the write allocate request
+    }
+
+    std::array<CacheLevel*, 2>& parentLevels = (request.typeofL1 == CacheLevelType::L1I) ? L1Ipath : L1Dpath; // Get the path to the parent cache levels based on the request's typeofL1 field
+
+     auto MakeFillPendingRequest = [&]()
+    {
+        CacheRequest fillRequest = CacheRequest();
+        fillRequest.address = addressInfo.address - addressInfo.offset; // adress start line
+        fillRequest.dataType = TypeofData::ARRAY_64B;
+        fillRequest.type = RequestType::FILL;
+        fillRequest.typeofL1 = CacheLevelType::NONE;
+        PendingRequest fillPendingRequest = PendingRequest();
+        fillPendingRequest.line = *line;
+        fillPendingRequest.request = fillRequest;
+
+        return fillPendingRequest;
+    };
+
+    for (CacheLevel* parentLevel : parentLevels)
+    {
+        if(parentLevel != nullptr)
+        {
+            CacheLevelType parentLevelType = parentLevel->type; // Get the type of the parent cache level to determine if it matches the target cache level for write allocate requests
+            if(static_cast<uint8_t>(parentLevelType) > static_cast<uint8_t>(targetLevel) && (parentLevelType != CacheLevelType::L1I && parentLevelType != CacheLevelType::L1D)) // If the parent cache level type is greater than the target cache level and is not NONE, it means that we have reached the target cache level for write allocate requests
+            {
+                parentLevel->schedulePendingRequest(MakeFillPendingRequest()); // Schedule the fill request to be processed by the parent cache level
+              
+            }
+            else if(static_cast<uint8_t>(parentLevelType) == static_cast<uint8_t>(targetLevel)) // If the parent cache level type matches the target cache level for write allocate requests, we have reached the target cache level
+            {
+                parentLevel->schedulePendingRequest(MakeFillPendingRequest()); // Schedule the fill request to be processed by the parent cache level
+            }
+            else
+            {
+                break; // If the parent cache level type is less than the target cache level, we have reached a cache level that is not relevant for write allocate requests, so we break out of the loop
+            }
+        }
+    }
+}
+
+void CacheLevel::fillUpUntilFirstMissForAllocateDouble(CacheRequest& request, CacheLine* line1, CacheLine* line2, const AddressInfo& addressInfo1, const AddressInfo& addressInfo2)
+{
+    CacheLevelType targetLevel = request.writeAllocateTarget; // Get the target cache level for write allocate requests based on the request's writeAllocateTarget field
+    if(targetLevel == CacheLevelType::NONE) // If the target cache level is NONE, it means that the write allocate request should be handled by the current cache level
+    {
+        return; // Return without filling any parent levels since the current cache level will handle the write allocate request
+    }
+
+    std::array<CacheLevel*, 2>& parentLevels = (request.typeofL1 == CacheLevelType::L1I) ? L1Ipath : L1Dpath; // Get the path to the parent cache levels based on the request's typeofL1 field
+
+     auto MakeFillPendingRequest1 = [&]()
+    {
+        CacheRequest fillRequest = CacheRequest();
+        fillRequest.address = addressInfo1.address - addressInfo1.offset; // adress start line
+        fillRequest.dataType = TypeofData::ARRAY_64B;
+        fillRequest.type = RequestType::FILL;
+        fillRequest.typeofL1 = CacheLevelType::NONE;
+        PendingRequest fillPendingRequest = PendingRequest();
+        fillPendingRequest.line = *line1;
+        fillPendingRequest.request = fillRequest;
+
+        return fillPendingRequest;
+    };
+
+    auto MakeFillPendingRequest2 = [&]()
+    {
+        CacheRequest fillRequest = CacheRequest();
+        fillRequest.address = addressInfo2.address - addressInfo2.offset; // adress start line
+        fillRequest.dataType = TypeofData::ARRAY_64B;
+        fillRequest.type = RequestType::FILL;
+        fillRequest.typeofL1 = CacheLevelType::NONE;
+        PendingRequest fillPendingRequest = PendingRequest();
+        fillPendingRequest.line = *line2;
+        fillPendingRequest.request = fillRequest;
+
+        return fillPendingRequest;
+    };
+
+    for (CacheLevel* parentLevel : parentLevels)
+    {
+        if(parentLevel != nullptr)
+        {
+            CacheLevelType parentLevelType = parentLevel->type; // Get the type of the parent cache level to determine if it matches the target cache level for write allocate requests
+            if(static_cast<uint8_t>(parentLevelType) > static_cast<uint8_t>(targetLevel) && (parentLevelType != CacheLevelType::L1I && parentLevelType != CacheLevelType::L1D)) // If the parent cache level type is greater than the target cache level and is not NONE, it means that we have reached the target cache level for write allocate requests
+            {
+                parentLevel->schedulePendingRequest(MakeFillPendingRequest1()); // Schedule the fill request to be processed by the parent cache level
+                parentLevel->schedulePendingRequest(MakeFillPendingRequest2()); // Schedule the fill request to be processed by the parent cache level
+              
+            }
+            else if(static_cast<uint8_t>(parentLevelType) == static_cast<uint8_t>(targetLevel)) // If the parent cache level type matches the target cache level for write allocate requests, we have reached the target cache level
+            {
+                parentLevel->schedulePendingRequest(MakeFillPendingRequest1()); // Schedule the fill request to be processed by the parent cache level
+                parentLevel->schedulePendingRequest(MakeFillPendingRequest2()); // Schedule the fill request to be processed by the parent cache level
+            }
+            else
+            {
+                break; // If the parent cache level type is less than the target cache level, we have reached a cache level that is not relevant for write allocate requests, so we break out of the loop
+            }
+        }
+    }
+}
+
+CacheLevel* CacheLevel::getTargetLevelForWriteAllocate(CacheLevelType writeAllocateTarget)
+{
+    if (writeAllocateTarget == CacheLevelType::NONE)
+    {
+        return nullptr; // If the target cache level is NONE, return nullptr to indicate that there is no target cache level for write allocate requests
+    }
+
+    std::array<CacheLevel*, 2>& parentLevels = (type == CacheLevelType::L1I) ? L1Ipath : L1Dpath; // Get the path to the parent cache levels based on the current cache level's type
+
+    for (CacheLevel* parentLevel : parentLevels)
+    {
+        if (parentLevel != nullptr)
+        {
+            CacheLevelType parentLevelType = parentLevel->type; // Get the type of the parent cache level to determine if it matches the target cache level for write allocate requests
+            if (static_cast<uint8_t>(parentLevelType) == static_cast<uint8_t>(writeAllocateTarget))
+            {
+                return parentLevel; // If the parent cache level type matches the target cache level for write allocate requests, return the parent cache level as the target
+            }
+        }
+    }
+
+    return nullptr; // If no matching cache level is found, return nullptr to indicate that there is no target cache level for write allocate requests
 }
 
 void CacheLevel::fillToL1D(CacheLine* line, const AddressInfo& addressInfo)

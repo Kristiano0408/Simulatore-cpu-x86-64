@@ -136,21 +136,73 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
                 fillRequest.dataType = TypeofData::ARRAY_64B;
                 fillRequest.type = RequestType::FILL;
 
+
                 CacheLine line = CacheLine();
                 line.data = readResponse;
+                
                 line.tag = bus.getCPU().getCacheManager().getL3Cache().getController().decodeAddress(lineAddress).tag;
 
                 auto fillPendingRequest = PendingRequest();
                 fillPendingRequest.request = fillRequest;
                 fillPendingRequest.line = line;
 
-                DEBUG_LOG(debugLog("invio fill L3"));
-                bus.getCPU().getCacheManager().getL3Cache().schedulePendingRequest(std::move(fillPendingRequest));
+                auto makefillPending = [&](CacheLevel& level) ->PendingRequest
+                {
+                    auto fillRequest = CacheRequest();
+                    fillRequest.address = lineAddress;
+                    fillRequest.dataType = TypeofData::ARRAY_64B;
+                    fillRequest.type = RequestType::FILL;
 
-                //sending to L1 also teh original request to hit and responde to cpu
+                    CacheLine line = CacheLine();
+                    line.data = readResponse;
+                    line.tag = level.getController().decodeAddress(lineAddress).tag;
+
+                    auto fillPendingRequest = PendingRequest();
+                    fillPendingRequest.line= line;
+                    fillPendingRequest.request = fillRequest;
+
+                    return fillPendingRequest;
+
+                };
+                DEBUG_LOG(debugLog("invio fill L3"));
+                
+                CacheLevelType targetLevel = originalRequest.writeAllocateTarget;
+                CacheLevelType L1Type = originalRequest.typeofL1;
+
+                if(static_cast<uint8_t>(targetLevel) <= static_cast<uint8_t>(CacheLevelType::L3))
+                {
+                    bus.getCPU().getCacheManager().getL3Cache().schedulePendingRequest(makefillPending(bus.getCPU().getCacheManager().getL3Cache()));
+
+                }
+                if(static_cast<uint8_t>(targetLevel) <= static_cast<uint8_t>(CacheLevelType::L2))
+                {
+                    bus.getCPU().getCacheManager().getL2Cache().schedulePendingRequest(makefillPending(bus.getCPU().getCacheManager().getL2Cache()));
+
+                }
+
                 originalRequest.type = RequestType::WRITE;
                 DEBUG_LOG(debugLog("invio richiesta originale"));
-                bus.getCPU().getCacheManager().getL3Cache().schedulePendingRequest(std::move(pendingRequest));
+                switch(targetLevel)
+                {
+                    case CacheLevelType::L1D:
+                        bus.getCPU().getCacheManager().getL1DCache().schedulePendingRequest(makefillPending(bus.getCPU().getCacheManager().getL1DCache()));
+                        bus.getCPU().getCacheManager().getL1DCache().schedulePendingRequest(std::move(pendingRequest));
+                        break;
+                    case CacheLevelType::L1I:
+                        bus.getCPU().getCacheManager().getL1ICache().schedulePendingRequest(makefillPending(bus.getCPU().getCacheManager().getL1ICache()));
+                        bus.getCPU().getCacheManager().getL1ICache().schedulePendingRequest(std::move(pendingRequest));
+                        break;
+                    case CacheLevelType::L2:
+                        bus.getCPU().getCacheManager().getL2Cache().schedulePendingRequest(std::move(pendingRequest));
+                        break;
+                    case CacheLevelType::L3:
+                        bus.getCPU().getCacheManager().getL3Cache().schedulePendingRequest(std::move(pendingRequest));
+                        break;
+                    default:
+                        break;
+                }
+
+
                 
             break;
         }
@@ -179,6 +231,41 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
             }
 
             //gestire in futuro errori
+
+            break;
+        }
+
+        case RequestType::WRITE_NO_ALLOCATE_MEMORY:
+        {
+            const uint64_t offset = originalRequest.address - lineAddress;
+            const size_t byteCount = static_cast<size_t>(originalRequest.dataType);
+
+            if (offset + byteCount <= CACHE_LINE_SIZE)
+            {
+                LineData line = bus.getMemory().read(lineAddress);
+                std::memcpy(line.data() + offset, originalRequest.data.data(), byteCount);
+                bus.getMemory().write(lineAddress, line);
+            }
+            else
+            {
+                const size_t firstByteCount = CACHE_LINE_SIZE - offset;
+                LineData firstLine = bus.getMemory().read(lineAddress);
+                std::memcpy(firstLine.data() + offset, originalRequest.data.data(), firstByteCount);
+                bus.getMemory().write(lineAddress, firstLine);
+
+                const uint64_t nextLineAddress = lineAddress + CACHE_LINE_SIZE;
+                LineData nextLine = bus.getMemory().read(nextLineAddress);
+                std::memcpy(nextLine.data(), originalRequest.data.data() + firstByteCount, byteCount - firstByteCount);
+                bus.getMemory().write(nextLineAddress, nextLine);
+            }
+
+            //call callback if present
+            if (originalRequest.callback != nullptr)
+            {
+                originalRequest.callback(originalRequest.callbackContext);
+            }
+            MaxCPUInstructionLength response{};
+            bus.getCPU().cacheResponseQueue[originalRequest.requestID] = std::move(response); // Add the completed request to the CPU's cache response queue for further processing by the CPU
 
             break;
         }

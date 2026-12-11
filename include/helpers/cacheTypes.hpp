@@ -10,10 +10,13 @@ enum class RequestType : uint8_t
 {
     READ,
     READ_MEMORY_FOR_WRITE_MISS,
+    READ_FOR_ALLOCATE,
     WRITE,
     FILL, // For filling cache lines during a miss
     READ_AFTER_FILL,
     WRITE_AFTER_FILL,
+    WRITE_AFTER_ALLOCATE_MISS, // For write requests that occur after a write allocate miss
+    WRITE_NO_ALLOCATE_MEMORY, // For write requests that do not allocate a cache line in the next level of cache or memory
     PREFETCH, // For prefetching cache lines
     NONE,
     WRITE_THROUGH, // For writing data to the next level of cache or memory
@@ -68,11 +71,11 @@ struct AddressInfo
 
 enum class CacheLevelType : uint8_t
 {
-    L1I,
-    L1D,
-    L2,
-    L3,
-    NONE // placeholder for basic class
+    L1I = 0,
+    L1D = 1,
+    L2 = 2,
+    L3 = 3,
+    NONE = 4 // placeholder for basic class
 
 };
 
@@ -142,6 +145,7 @@ struct CacheRequest
     RequestType type = RequestType::NONE;      // Type of request (READ or WRITE)
     TypeofData dataType = TypeofData::UNKNOWN; // Type of data for the request
     CacheLevelType typeofL1 = CacheLevelType::NONE;
+    CacheLevelType writeAllocateTarget = CacheLevelType::NONE; // Target cache level for write allocate requests
 
     CacheRequest(RequestType requestType, TypeofData tData, CacheLevelType L1Type, uint64_t addr, const MaxCPUInstructionLength& d, bool requestCompleted, uint64_t ID,
                  void* ctx, CallbackType callbackFunc)
@@ -150,7 +154,7 @@ struct CacheRequest
     {
     }
 
-    CacheRequest() : type(RequestType::NONE), dataType(TypeofData::UNKNOWN), typeofL1(CacheLevelType::NONE) {}
+    CacheRequest() : type(RequestType::NONE), dataType(TypeofData::UNKNOWN), typeofL1(CacheLevelType::NONE), writeAllocateTarget(CacheLevelType::NONE){}
 };
 
 struct PendingRequest

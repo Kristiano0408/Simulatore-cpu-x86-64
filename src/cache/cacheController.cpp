@@ -41,7 +41,7 @@ void CacheController::handleRequest(PendingRequest& request)
         cacheEventHandler.triggerHandleRequestEvent(EventHandlerCacheEventType::CACHE_WRITE_BACK, payloadWriteBack); // Trigger a cache write back event for logging or debugging purposes
         return;
     }
-    if (cacheRequest.type == RequestType::READ_AFTER_FILL || cacheRequest.type == RequestType::WRITE_AFTER_FILL)
+    if (cacheRequest.type == RequestType::READ_AFTER_FILL || cacheRequest.type == RequestType::WRITE_AFTER_FILL || cacheRequest.type == RequestType::WRITE_AFTER_ALLOCATE_MISS)
     {
         DEBUG_LOG(debugLog("cache hit"));
         cacheEventHandler.triggerHandleRequestEvent(EventHandlerCacheEventType::CACHE_HIT, payload); // Trigger a cache hit event for logging or debugging purposes

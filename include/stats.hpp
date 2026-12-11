@@ -2,6 +2,7 @@
 #define STATS_HPP
 
 #include <cstdint>
+#include "helpers/cacheTypes.hpp"
 
 struct CacheLevelStats {
     uint64_t totalAccesses{}; // Total number of accesses to the cache level

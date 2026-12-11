@@ -35,13 +35,13 @@ void RequestScheduler::processRequests()
 void RequestScheduler::scheduleRequest(CacheRequest&& request)
 {
     DEBUG_LOG(debugLog("richiesta inserita"));
-    uint8_t latency = ((request.type == (RequestType::FILL)) || (request.type == (RequestType::READ_AFTER_FILL)) || (request.type == (RequestType::WRITE_AFTER_FILL))) ? this->fillLatency : this->latency; 
+    uint8_t latency = ((request.type == (RequestType::FILL)) || (request.type == (RequestType::READ_AFTER_FILL)) || (request.type == (RequestType::WRITE_AFTER_FILL)) || (request.type == (RequestType::WRITE_AFTER_ALLOCATE_MISS))) ? this->fillLatency : this->latency; 
     pendingRequests.emplace_back(std::move(request), latency, RequestState::WAITING_LATENCY); // Add a new request to the pending requests vector with the specified latency
 }
 
 void RequestScheduler::schedulePendingRequest(PendingRequest&& pendingRequest)
 {   
     pendingRequest.state = RequestState::WAITING_LATENCY; // Set the state of the pending request to WAITING_LATENCY before scheduling
-    pendingRequest.remainingLatency = ((pendingRequest.request.type == (RequestType::FILL)) || (pendingRequest.request.type == (RequestType::READ_AFTER_FILL)) || (pendingRequest.request.type == (RequestType::WRITE_AFTER_FILL)) ) ? this->fillLatency : this->latency; 
+    pendingRequest.remainingLatency = ((pendingRequest.request.type == (RequestType::FILL)) || (pendingRequest.request.type == (RequestType::READ_AFTER_FILL)) || (pendingRequest.request.type == (RequestType::WRITE_AFTER_FILL)) || (pendingRequest.request.type == (RequestType::WRITE_AFTER_ALLOCATE_MISS))) ? this->fillLatency : this->latency; 
     pendingRequests.push_back(std::move(pendingRequest)); // Add a pending request to the pending requests vector for processing
 }
