@@ -14,14 +14,15 @@ enum class RequestType : uint8_t
     WRITE,
     FILL, // For filling cache lines during a miss
     READ_AFTER_FILL,
+    READ_DOUBLE_AFTER_FILL, // For read requests that occur after a fill operation
     WRITE_AFTER_FILL,
+    WRITE_DOUBLE_AFTER_FILL, // For write requests that occur after a fill operation
     WRITE_AFTER_ALLOCATE_MISS, // For write requests that occur after a write allocate miss
+    WRITE_DOUBLE_AFTER_ALLOCATE_MISS, // For write requests that occur after a write allocate miss
     WRITE_NO_ALLOCATE_MEMORY, // For write requests that do not allocate a cache line in the next level of cache or memory
-    PREFETCH, // For prefetching cache lines
-    NONE,
     WRITE_THROUGH, // For writing data to the next level of cache or memory
     WRITE_BACK,    // For writing data back to the next level of cache or memory
-    // LINE_FROM_RAM // For getting lines on l3 misses
+    NONE
 };
 
 ////////////////////////////////////////////////////////////////////////////7

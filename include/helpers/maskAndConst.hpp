@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <cstddef>
-
+#include <bit>
 //defined constants
 inline constexpr size_t CACHE_LINE_SIZE = 64; // Size of a cache line in bytes
 
@@ -113,5 +113,47 @@ namespace LegacyPrefixMask
 
 } // namespace LegacyPrefixMask
 
+
+namespace CacheMaskAndUtilities
+{
+    [[nodiscard]] constexpr uint8_t getOffsetBits()
+    {
+        return static_cast<uint8_t>(::std::countr_zero(CACHE_LINE_SIZE));
+    }
+    [[nodiscard]] constexpr uint8_t getSetIndexBits(uint32_t numset)
+    {
+        return static_cast<uint8_t>(::std::countr_zero(numset));
+    }
+
+    [[nodiscard]] constexpr uint64_t offsetMask(uint8_t offsetBits)
+    {
+        return ((1ULL << offsetBits) - 1);
+    }
+    [[nodiscard]]  constexpr uint64_t extractOffset(uint64_t address, uint8_t offsetBits) 
+    {
+        return address & offsetMask(offsetBits);
+    }
+
+    [[nodiscard]] constexpr uint64_t setIndexMask(uint8_t setIndexBits)
+    {
+        return ((1ULL << setIndexBits) - 1);
+    }
+
+    [[nodiscard]]  constexpr uint32_t extractSetIndex(uint64_t address, uint8_t offsetBits, uint8_t setIndexBits) 
+    {
+        return static_cast<uint32_t>((address >> offsetBits) & setIndexMask(setIndexBits));
+    }
+
+    [[nodiscard]]  constexpr uint64_t extractTag(uint64_t address, uint8_t offsetBits, uint8_t setIndexBits) 
+    {
+        return address >> (offsetBits + setIndexBits);
+    }
+    [[nodiscard]] constexpr uint64_t composeAddress(uint32_t numsets, uint32_t setIndex, uint64_t offset, uint64_t tag)
+    {
+        auto offsetBits = getOffsetBits();
+        auto setIndexBits = getSetIndexBits(numsets);
+        return ((tag << (offsetBits + setIndexBits)) | (setIndex << offsetBits) | offset);
+    }
+} // namespace CacheMaskAndUtilities
 
 #endif // MASK_AND_CONST_HPP

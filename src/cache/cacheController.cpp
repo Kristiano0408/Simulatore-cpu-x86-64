@@ -3,12 +3,12 @@
 
 AddressInfo CacheController::decodeAddress(uint64_t address)
 {
-    auto offsetBits = (uint8_t)std::countr_zero(CACHE_LINE_SIZE); // Calculate the number of bits for the offset based on the cache line size
-    auto setIndexBits = (uint8_t)std::countr_zero(numSets);       // Calculate the number of bits for the set index based on the number of cache sets
+    auto offsetBits = CacheMaskAndUtilities::getOffsetBits();// Calculate the number of bits for the offset based on the cache line size
+    auto setIndexBits = CacheMaskAndUtilities::getSetIndexBits(numSets);       // Calculate the number of bits for the set index based on the number of cache sets
 
-    uint64_t offset = address & ((1ULL << offsetBits) - 1);                             // Extract the offset from the address using bitwise operations
-    auto setIndex = (uint32_t)((address >> offsetBits) & ((1ULL << setIndexBits) - 1)); // Extract the set index from the address using bitwise operations
-    uint64_t tag = address >> (offsetBits + setIndexBits); // Extract the tag from the address by shifting right by the total number of bits for offset and set index
+    uint64_t offset = CacheMaskAndUtilities::extractOffset(address, offsetBits);      // Extract the offset from the address using bitwise operations
+    auto setIndex = CacheMaskAndUtilities::extractSetIndex(address, offsetBits, setIndexBits); // Extract the set index from the address using bitwise operations
+    uint64_t tag = CacheMaskAndUtilities::extractTag(address, offsetBits, setIndexBits); // Extract the tag from the address by shifting right by the total number of bits for offset and set index
 
     return {address, setIndex, tag, offset}; // Return an AddressInfo struct containing the decoded address information
 }
@@ -48,6 +48,13 @@ void CacheController::handleRequest(PendingRequest& request)
 
         return;
     }
+    if (cacheRequest.type == RequestType::READ_DOUBLE_AFTER_FILL || cacheRequest.type == RequestType::WRITE_DOUBLE_AFTER_FILL || cacheRequest.type == RequestType::WRITE_DOUBLE_AFTER_ALLOCATE_MISS)
+    {
+        DEBUG_LOG(debugLog("cache hit"));
+        cacheEventHandler.triggerHandleRequestEvent(EventHandlerCacheEventType::CACHE_HIT_CROSS_LINES, payload); // Trigger a cache hit event for logging or debugging purposes
+
+        return;
+    }
 
     LookUpResult result = lookupCache(addressInfo, cacheRequest.dataType); // Perform a cache lookup based on the decoded address information to determine if it's a hit or miss
 
@@ -78,8 +85,7 @@ LookUpResult CacheController::lookupCache(const AddressInfo& addressInfo, Typeof
 {
     // Perform a cache lookup based on the decoded address information to determine if it's a hit or miss
     LookUpResult result = LookUpResult::ERROR; // Initialize the result to error
-    CacheLookupPayload payload =
-        CacheLookupPayload(addressInfo, dataType);               // Create a payload for the cache lookup event with the address information and type of data being accessed
+    CacheLookupPayload payload = CacheLookupPayload(addressInfo, dataType);               // Create a payload for the cache lookup event with the address information and type of data being accessed
     result = cacheEventHandler.triggerLookupCacheEvent(payload); // Trigger a cache lookup event for logging or debugging purposes
     return result;
 }

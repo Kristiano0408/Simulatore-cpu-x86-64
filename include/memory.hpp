@@ -16,7 +16,8 @@ public:
 
     // methods for reading and writing from memory
     LineData read(uint64_t address);
-    void write(uint64_t address, LineData line);
+    void writeLine(uint64_t address, LineData line);
+    void write(uint64_t address, MaxCPUInstructionLength data, size_t size);
 
     uint8_t readTest(uint64_t addressLine);
     void writeTest(uint64_t addressLine, uint8_t value);

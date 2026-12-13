@@ -30,7 +30,7 @@ InstructionInfo Decoder::lenghtOfInstruction(uint32_t opcode,const uint8_t prefi
         info.hasImmediate = it->second.hasImmediate;
         info.src_operand_length = uint8_t(it->second.src_operand_length);
         info.dest_operand_length = uint8_t(it->second.dest_operand_length);
-        info.bit_extension = uint8_t(it->second.bit_extension);
+        info.bit_extension = it->second.bit_extension;
         info.rex_w_sensitive = it->second.rex_w_sensitive;
 
         
@@ -521,7 +521,7 @@ void Decoder::settingInstructionParameters(Instruction* instruction, Instruction
     core.srcNbit = instructionInfo.src_operand_length;
     core.destNbit = instructionInfo.dest_operand_length;
     instruction->getTemporaryValuesRef().srcImmediateNeedsSignExtensionRex = instructionInfo.rex_w_sensitive;
-    instruction->getTemporaryValuesRef().srcNeedSignExtension = (instructionInfo.bit_extension == 2) ? true : false;
+    instruction->getTemporaryValuesRef().srcNeedSignExtension = (instructionInfo.bit_extension == SignExtensionType::SIGN) ? true : false;
     core.immediateNbit = instructionInfo.immediateLength;
     core.nextRip = instructionInfo.nextRipAddress;
 

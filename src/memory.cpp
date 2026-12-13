@@ -118,7 +118,7 @@ LineData Memory::read(uint64_t addressLine)
         return lineData;
 }
 
-void Memory::write(uint64_t addressLine, LineData line)
+void Memory::writeLine(uint64_t addressLine, LineData line)
 {   
     #ifdef GUI_ENABLED
     Result result{};
@@ -141,3 +141,29 @@ void Memory::write(uint64_t addressLine, LineData line)
     Stats::getInstance().getGlobalCacheStats().ramAccessesWrite++;
     #endif
 }
+
+void Memory::write(uint64_t address, MaxCPUInstructionLength data, size_t size)
+{   
+    #ifdef GUI_ENABLED
+    Result result{};
+    #endif
+    if (address + size > this->size) // check if the address is out of bounds
+    {
+        #ifdef GUI_ENABLED
+        pushResultFailure(address);
+        Stats::getInstance().getGlobalCacheStats().ramAccessesWrite++;
+        return;
+        #else
+        return;
+        #endif
+    }
+
+    std::memcpy(&(this->data[address]), &data, size);
+
+    #ifdef GUI_ENABLED
+    pushResultSuccess(LineData(), address)
+    Stats::getInstance().getGlobalCacheStats().ramAccessesWrite++;
+    #endif
+}
+
+

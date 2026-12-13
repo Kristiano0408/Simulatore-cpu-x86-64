@@ -19,6 +19,13 @@ struct SIB {
     std::byte byte_sib;
 };
 
+enum class SignExtensionType : uint8_t
+{
+    NONE = 0,
+    ZERO = 1,
+    SIGN = 2
+};
+
 //enum for the type of instruction
 enum class TypeofInstruction : uint8_t
 {
@@ -322,7 +329,7 @@ struct InstructionInfo {
     uint8_t immediateLength{}; // Lunghezza degli operandi
     uint8_t src_operand_length{}; // Lunghezza dell'operando sorgente
     uint8_t dest_operand_length{}; // Lunghezza dell'operando destinazione
-    uint8_t bit_extension{}; // Estensione in bit (0 se non esteso, 1 per 0 extension, 2 per sign extension)
+    SignExtensionType bit_extension{}; // Estensione in bit (0 se non esteso, 1 per 0 extension, 2 per sign extension)
     uint8_t prefixCount{};  // Numero di prefissi
    
     MaxCPUInstructionLength instruction; // Rappresentazione dell'istruzione in formato testuale

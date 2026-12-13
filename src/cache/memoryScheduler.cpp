@@ -142,10 +142,6 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
                 
                 line.tag = bus.getCPU().getCacheManager().getL3Cache().getController().decodeAddress(lineAddress).tag;
 
-                auto fillPendingRequest = PendingRequest();
-                fillPendingRequest.request = fillRequest;
-                fillPendingRequest.line = line;
-
                 auto makefillPending = [&](CacheLevel& level) ->PendingRequest
                 {
                     auto fillRequest = CacheRequest();
@@ -208,27 +204,11 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
         }
         case RequestType::WRITE:
         {
-            const uint64_t offset = originalRequest.address - lineAddress;
             const size_t byteCount = static_cast<size_t>(originalRequest.dataType);
 
-            if (offset + byteCount <= CACHE_LINE_SIZE)
-            {
-                LineData line = bus.getMemory().read(lineAddress);
-                std::memcpy(line.data() + offset, originalRequest.data.data(), byteCount);
-                bus.getMemory().write(lineAddress, line);
-            }
-            else
-            {
-                const size_t firstByteCount = CACHE_LINE_SIZE - offset;
-                LineData firstLine = bus.getMemory().read(lineAddress);
-                std::memcpy(firstLine.data() + offset, originalRequest.data.data(), firstByteCount);
-                bus.getMemory().write(lineAddress, firstLine);
-
-                const uint64_t nextLineAddress = lineAddress + CACHE_LINE_SIZE;
-                LineData nextLine = bus.getMemory().read(nextLineAddress);
-                std::memcpy(nextLine.data(), originalRequest.data.data() + firstByteCount, byteCount - firstByteCount);
-                bus.getMemory().write(nextLineAddress, nextLine);
-            }
+            bus.getMemory().write(originalRequest.address, originalRequest.data, byteCount);
+            
+          
 
             //gestire in futuro errori
 
@@ -237,27 +217,10 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
 
         case RequestType::WRITE_NO_ALLOCATE_MEMORY:
         {
-            const uint64_t offset = originalRequest.address - lineAddress;
             const size_t byteCount = static_cast<size_t>(originalRequest.dataType);
-
-            if (offset + byteCount <= CACHE_LINE_SIZE)
-            {
-                LineData line = bus.getMemory().read(lineAddress);
-                std::memcpy(line.data() + offset, originalRequest.data.data(), byteCount);
-                bus.getMemory().write(lineAddress, line);
-            }
-            else
-            {
-                const size_t firstByteCount = CACHE_LINE_SIZE - offset;
-                LineData firstLine = bus.getMemory().read(lineAddress);
-                std::memcpy(firstLine.data() + offset, originalRequest.data.data(), firstByteCount);
-                bus.getMemory().write(lineAddress, firstLine);
-
-                const uint64_t nextLineAddress = lineAddress + CACHE_LINE_SIZE;
-                LineData nextLine = bus.getMemory().read(nextLineAddress);
-                std::memcpy(nextLine.data(), originalRequest.data.data() + firstByteCount, byteCount - firstByteCount);
-                bus.getMemory().write(nextLineAddress, nextLine);
-            }
+ 
+            bus.getMemory().write(originalRequest.address, originalRequest.data, byteCount);
+          
 
             //call callback if present
             if (originalRequest.callback != nullptr)
@@ -272,7 +235,7 @@ void MemoryScheduler::processMemoryRequest(PendingRequest&& pendingRequest)
         
         case RequestType::WRITE_BACK:
         {
-            bus.getMemory().write(lineAddress, pendingRequest.line.data);
+            bus.getMemory().writeLine(lineAddress, pendingRequest.line.data);
             break;
         }
         default:

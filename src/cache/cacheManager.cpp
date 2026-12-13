@@ -90,7 +90,7 @@ void CacheManager::flushAllCaches()
                 if (lineIndexL3 == -1)
                 {
                     // If the line is not found in L3, we need to write to RAM
-                    bus.getMemory().write(address, line.data);
+                    bus.getMemory().writeLine(address, line.data);
                 }
                 else
                 {
@@ -116,7 +116,7 @@ void CacheManager::flushAllCaches()
             if (lineIndex == -1)
             {
                 // If the line is not found in L3, we need to write to RAM
-                bus.getMemory().write(address, line.data);
+                bus.getMemory().writeLine(address, line.data);
             }
             else
             {
@@ -127,7 +127,7 @@ void CacheManager::flushAllCaches()
         });
 
     // L3 → RAM
-    L3Cache.getStorage().flush([&](uint64_t address,CacheLine& line, bool dirty) { bus.getMemory().write(address, line.data); }); 
+    L3Cache.getStorage().flush([&](uint64_t address,CacheLine& line, bool dirty) { bus.getMemory().writeLine(address, line.data); }); 
 
 }
 

@@ -341,7 +341,7 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
 {
     if (type != CacheLevelType::L1I && type != CacheLevelType::L1D)
     {
-        if (request.type == RequestType::WRITE || request.type == RequestType::WRITE_BACK || request.type == RequestType::WRITE_THROUGH || request.type == RequestType::WRITE_AFTER_ALLOCATE_MISS)
+        if (request.type == RequestType::WRITE || request.type == RequestType::WRITE_BACK || request.type == RequestType::WRITE_THROUGH || request.type == RequestType::WRITE_DOUBLE_AFTER_ALLOCATE_MISS)
         {
             writeCrossLines(
                 addressInfo1, addressInfo2,
@@ -386,7 +386,7 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
 
             PendingRequest originalPendingRequest = PendingRequest();
             originalPendingRequest.request = request;
-            originalPendingRequest.request.type = RequestType::WRITE_AFTER_ALLOCATE_MISS; // Update the request type to indicate that it is a write after allocate miss
+            originalPendingRequest.request.type = RequestType::WRITE_DOUBLE_AFTER_ALLOCATE_MISS; // Update the request type to indicate that it is a write after allocate miss
             targetLevel->schedulePendingRequest(std::move(originalPendingRequest)); // Schedule the fill request for the first cache line to be processed by the target cache level
             return;
         }
@@ -398,7 +398,7 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
         PendingRequest originalPendingRequest = PendingRequest();
         originalPendingRequest.request = request;
 
-        originalPendingRequest.request.type = originalPendingRequest.request.type == RequestType::READ ? RequestType::READ_AFTER_FILL : RequestType::WRITE_AFTER_FILL;
+        originalPendingRequest.request.type = originalPendingRequest.request.type == RequestType::READ ? RequestType::READ_DOUBLE_AFTER_FILL : RequestType::WRITE_DOUBLE_AFTER_FILL;
         switch (request.typeofL1)
         {
             case CacheLevelType::L1I:
@@ -420,6 +420,7 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
     switch (request.type)
     {
         case RequestType::READ:
+        case RequestType::READ_DOUBLE_AFTER_FILL:
             readCrossLines(
                 addressInfo1, addressInfo2,
                 request); // Call the readCrossLines function to handle cache read operations that span across two cache lines based on the address information and cache request
@@ -438,6 +439,8 @@ void CacheLevel::onHitCrossLines(const AddressInfo& addressInfo1, const AddressI
             break;
 
         case RequestType::WRITE:
+        case RequestType::WRITE_DOUBLE_AFTER_FILL:
+        case RequestType::WRITE_DOUBLE_AFTER_ALLOCATE_MISS:
             writeCrossLines(
                 addressInfo1, addressInfo2,
                 request); // Call the writeCrossLines function to handle cache write operations that span across two cache lines based on the address information and cache request
@@ -736,15 +739,24 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
     DEBUG_LOG(debugLog("riempimento fill"));
     AddressInfo adressInfoCurrentLevel = controller.decodeAddress(addressInfo.address);
     CacheSet& set = storage.getSet(adressInfoCurrentLevel.setIndex);
+    int8_t existingLineIndex = storage.findLineIndex(adressInfoCurrentLevel.setIndex, adressInfoCurrentLevel.tag);
+    if (existingLineIndex != -1) // If a matching cache line is found for the fill
+    {
+        CacheLine lineToLoad = line;
+        lineToLoad.tag = adressInfoCurrentLevel.tag; // Set the tag for the cache line to load based on the tag from the address information
+        lineToLoad.valid = true;                      // Mark the cache line to load as valid since
+      
+        storage.loadLine(adressInfoCurrentLevel.setIndex, lineToLoad,static_cast<uint8_t>(existingLineIndex)); // Load the data into the cache line at the specified set index and tag using the storage's load function, which will handle the actual filling of
+                                 // the cache line with data from the lower level or memory based on the cache line provided in the request
+
+        DEBUG_LOG(debugLog("RIGA CARICATA"));
+        replacementPolicy->onLineLoaded(set, static_cast<uint8_t>(existingLineIndex));
+    }
     DEBUG_LOG(debugLog("set ottenuto"));
     uint8_t lineIndex = replacementPolicy->selectLineToReplace(storage.getSet(adressInfoCurrentLevel.setIndex)); // Select the cache line to replace based on the replacement policy for the specified set index
     DEBUG_LOG(debugLog("linea trovata"));
     CacheLine& victim = set.lines[lineIndex];
-
-    auto offsetBits = (uint8_t)std::countr_zero(CACHE_LINE_SIZE); // Calculate the number of offset bits based on the cache line size using std::countr_zero to count trailing zeros
-    auto setIndexBits =(uint8_t)std::countr_zero(numSets); // Calculate the number of set index bits based on the number of sets in the cache using std::countr_zero to count trailing zeros
-    uint64_t victimAddress = (victim.tag << (offsetBits + setIndexBits)) | (adressInfoCurrentLevel.setIndex << offsetBits);
-
+    uint64_t victimAddress = CacheMaskAndUtilities::composeAddress(numSets,adressInfoCurrentLevel.setIndex, 0, victim.tag);
     std::array<CacheLevel*, 2>& pathToInvalidate = (request.typeofL1 == CacheLevelType::L1D) ? L1Dpath : L1Ipath;
         for (CacheLevel* parentLevel : pathToInvalidate)
         {
@@ -754,6 +766,10 @@ void CacheLevel::onFill(const AddressInfo& addressInfo, [[maybe_unused]] CacheRe
             CacheLine* parentLine = parentLevel->storage.findLine(parentAddressInfo.setIndex, parentAddressInfo.tag);
             if (parentLine != nullptr)
             {
+                if(parentLine->dirty)
+                {
+                    parentLevel->onWriteBack(parentAddressInfo, request, *parentLine); // If the corresponding cache line in the parent level is dirty, perform a write-back operation to propagate the modified data to the next level or memory
+                }
                 parentLine->valid = false; // Invalidate the corresponding cache line in the parent level if it exists to maintain cache coherence and ensure that the data is not used after being evicted from the current level
             }
         }

@@ -88,6 +88,6 @@ void CacheStorage::loadLine(uint32_t setIndex, const CacheLine& line, uint8_t li
     targetLine.data = line.data; // Load the data into the target cache line
     targetLine.tag = line.tag; // Set the tag for the target cache line
     targetLine.valid = true; // Mark the target cache line as valid
-    targetLine.dirty = dirty; // Mark the target cache line as dirty or not based on the parameter
+    targetLine.dirty = false; // Mark the target cache line as not dirty (or dirty based on the provided parameter)
 
 }
