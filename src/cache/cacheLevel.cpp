@@ -12,7 +12,7 @@ CacheLevel::CacheLevel(uint64_t size, uint8_t associativityValue, uint8_t latenc
 {
     DEBUG_LOG(debugLog("inizializzazione cache level"));
     replacementPolicy = std::make_unique<LRUReplacementPolicy>(numSets, associativityValue);
-    writePolicy = std::make_unique<WriteThroughAllocate>();
+    writePolicy = std::make_unique<WriteBackAllocate>();
 
     eventHandler.setContext(static_cast<void*>(this)); // Set the context pointer for the cache controller to access its own state or data when processing requests
 
